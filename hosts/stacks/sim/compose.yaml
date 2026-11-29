@@ -29,7 +29,7 @@ services:
   # train_mlflow.py (mounted, so it changes without a rebuild) runs it and logs RSL-RL runs to MLflow.
   isaaclab:
     <<: *job
-    image: homelab/isaaclab:3.0.0-kitless-mlflow3.18.0   # built from robots/sim/isaaclab; bump the tag when it changes
+    image: homelab/isaaclab:3.0.0-kitless-mlflow3.18.0-moviepy1.0.3   # built from robots/sim/isaaclab; bump the tag when it changes
     build:
       context: ../../../robots/sim/isaaclab
     # MLflow job API settings, as for mujoco below; without the file or with `-e MLFLOW_TRACKING_URI=`, TensorBoard only.
@@ -37,17 +37,21 @@ services:
       - path: /etc/homelab/mlflow-client.env
         required: false
     environment:
-      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      # `graphics` mounts the driver's EGL/GL libraries for --video (the Newton GL visualizer renders offscreen).
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics
+      PYGLET_HEADLESS: "true"
     volumes:
       - isaaclab-logs:/workspace/isaaclab/logs
       - ../../../robots/sim/isaaclab/train_mlflow.py:/opt/homelab/train_mlflow.py:ro
     entrypoint: ["python", "/opt/homelab/train_mlflow.py"]
-    command: ["train", "--rl_library", "rsl_rl", "--task", "Isaac-Cartpole-Direct", "--max_iterations", "300", "physics=newton_mjwarp"]
+    # --video: a 200-step clip every 2000 environment steps, logged to MLflow as video/clip_*.mp4.
+    command: ["train", "--rl_library", "rsl_rl", "--task", "Isaac-Cartpole-Direct", "--max_iterations", "300",
+              "--video", "--video_length", "200", "--video_interval", "2000", "physics=newton_mjwarp"]
 
   # MuJoCo 3.6 + MJX + Playground 0.2.0 on JAX 0.9.2 (CUDA 13), built locally from robots/sim/mujoco.
   mujoco:
     <<: *job
-    image: homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0
+    image: homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0-ffmpeg0.6.0   # bump when the image changes
     build:
       context: ../../../robots/sim/mujoco
     # MLflow job API settings (MLFLOW_TRACKING_URI/USERNAME/PASSWORD), written by playbooks/ml.yml. Without the
@@ -58,6 +62,9 @@ services:
     environment:
       XLA_PYTHON_CLIENT_PREALLOCATE: "false"
       XLA_PYTHON_CLIENT_MEM_FRACTION: "0.15"   # of ~120 GiB unified memory, about 18 GiB
+      # Policy videos render offscreen with EGL on the GPU: the driver's graphics libraries must be mounted.
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics
+      MUJOCO_GL: egl
     volumes:
       - mujoco-cache:/home/sim/.cache
     command: ["--env", "Go1JoystickFlatTerrain", "--timesteps", "20000000"]

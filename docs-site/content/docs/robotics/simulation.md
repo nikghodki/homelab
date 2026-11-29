@@ -14,12 +14,20 @@ Both services are in the compose profile `jobs`: they never start on their own (
 
 | Service | Image | What |
 |---|---|---|
-| `isaaclab` | `homelab/isaaclab:3.0.0-kitless-mlflow3.18.0`, built locally from `robots/sim/isaaclab/Dockerfile`: NVIDIA's `nvcr.io/nvidia/isaac-lab:3.0.0-kitless` (NGC, multi-arch, pinned by digest) plus only `mlflow-skinny` 3.18.0 (every existing package held at its version; the build fails if one changes) | Isaac Lab 3.0.0, Newton physics, headless, no Isaac Sim (no EULA, no RTX rendering). Ubuntu 24.04, Python 3.12, PyTorch 2.11 cu130, RSL-RL 5.5.1, skrl 2.1.0. Entrypoint `robots/sim/isaaclab/train_mlflow.py` (mounted read-only, takes the `isaaclab` command's arguments). Logs in volume `sim_isaaclab-logs` |
-| `mujoco` | `homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0`, built locally from `robots/sim/mujoco` | MuJoCo 3.6 + MJX + Playground 0.2.0, JAX 0.9.2 on CUDA 13, Brax 0.14.2 PPO, warp-lang 1.12.0, mlflow-skinny 3.18.0. `XLA_PYTHON_CLIENT_PREALLOCATE=false`, `XLA_PYTHON_CLIENT_MEM_FRACTION=0.15` |
+| `isaaclab` | `homelab/isaaclab:3.0.0-kitless-mlflow3.18.0-moviepy1.0.3`, built locally from `robots/sim/isaaclab/Dockerfile`: NVIDIA's `nvcr.io/nvidia/isaac-lab:3.0.0-kitless` (NGC, multi-arch, pinned by digest) plus only `mlflow-skinny` 3.18.0 (every existing package held at its version; the build fails if one changes) | Isaac Lab 3.0.0, Newton physics, headless, no Isaac Sim (no EULA, no RTX rendering). Ubuntu 24.04, Python 3.12, PyTorch 2.11 cu130, RSL-RL 5.5.1, skrl 2.1.0. Entrypoint `robots/sim/isaaclab/train_mlflow.py` (mounted read-only, takes the `isaaclab` command's arguments). Logs in volume `sim_isaaclab-logs` |
+| `mujoco` | `homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0-ffmpeg0.6.0`, built locally from `robots/sim/mujoco` | MuJoCo 3.6 + MJX + Playground 0.2.0, JAX 0.9.2 on CUDA 13, Brax 0.14.2 PPO, warp-lang 1.12.0, mlflow-skinny 3.18.0. `XLA_PYTHON_CLIENT_PREALLOCATE=false`, `XLA_PYTHON_CLIENT_MEM_FRACTION=0.15` |
 
 Both images live only in dgx-2's local Docker (MuJoCo isn't built in CI: about 12 GB of CUDA wheels). Compose builds
 only when a tag is missing: bump the tag when a Dockerfile changes.
 
+
+## Policy videos
+
+Each run logs a video to MLflow (P6.5), rendered headless on the GB10 GPU with EGL (the services set the driver's
+`graphics` capability). MuJoCo: the trained policy, rolled out for `--video-steps` (default 500) and rendered with
+MuJoCo's `Renderer`, as `video/policy.mp4`. Isaac Lab: `--video --video_length N --video_interval M` clips from the
+Newton GL visualizer (the wrapper adds `--viz newton`; there's no Kit visualizer in the kit-less image), as
+`video/clip_*.mp4`. Details in runbooks/simulation.md, "Policy videos".
 ## Run
 
 ```bash

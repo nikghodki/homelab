@@ -6,13 +6,15 @@ are services of `hosts/stacks/sim/compose.yaml` in the `jobs` profile: they neve
 
 | Service | Image | What |
 |---|---|---|
-| `isaaclab` | `homelab/isaaclab:3.0.0-kitless-mlflow3.18.0`, built locally from `robots/sim/isaaclab`: NVIDIA's `nvcr.io/nvidia/isaac-lab:3.0.0-kitless@sha256:d47169952b55effb46dba8f79761d381532b521561ecba38a3019adc7648884b` (NGC, multi-arch) plus only the MLflow client | Isaac Lab 3.0.0, Newton physics, headless, no Isaac Sim ([README](../robots/sim/isaaclab/README.md)) |
-| `mujoco` | `homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0`, built locally from `robots/sim/mujoco` ([README](../robots/sim/mujoco/README.md)) | MuJoCo 3.6 + MJX + Playground 0.2.0, JAX 0.9.2 on CUDA 13, Brax PPO |
+| `isaaclab` | `homelab/isaaclab:3.0.0-kitless-mlflow3.18.0-moviepy1.0.3`, built locally from `robots/sim/isaaclab`: NVIDIA's `nvcr.io/nvidia/isaac-lab:3.0.0-kitless@sha256:d47169952b55effb46dba8f79761d381532b521561ecba38a3019adc7648884b` (NGC, multi-arch) plus only the MLflow client and moviepy (videos) | Isaac Lab 3.0.0, Newton physics, headless, no Isaac Sim ([README](../robots/sim/isaaclab/README.md)) |
+| `mujoco` | `homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0-ffmpeg0.6.0`, built locally from `robots/sim/mujoco` ([README](../robots/sim/mujoco/README.md)) | MuJoCo 3.6 + MJX + Playground 0.2.0, JAX 0.9.2 on CUDA 13, Brax PPO |
 
 Images live only in dgx-2's local Docker; nothing is pushed. Local image ID of the build measured below:
 `homelab/mujoco-playground:0.2.0-jax0.9.2` = `sha256:e094ad5add01c7365722508a2467b0afa50cedcdabd71b114e48850bc61a038e`.
 The current tag adds the MLflow client (`mlflow-skinny` 3.18.0, its own layer on top; only additions in `pip freeze`):
-`homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0` = `sha256:65713a88e6ca8f9dfc961107c3f921665af1e8f74dd7a35e4f9f821a22c99719`
+`homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0` = `sha256:65713a88e6ca8f9dfc961107c3f921665af1e8f74dd7a35e4f9f821a22c99719`;
+with `imageio-ffmpeg` 0.6.0 for policy videos (its own layer, 2026-11-29):
+`homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0-ffmpeg0.6.0` = `sha256:a56ffd0140165a84930845f3ae2e0d0d46a10d708deee1788cb54896fcd1c772`
 (base `python:3.12.16-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b`; the full
 `pip freeze` is in the image at `/opt/pip-freeze.txt`). Pip resolves unpinned transitive dependencies at build time,
 so a rebuild can produce a different ID; compare `/opt/pip-freeze.txt` if results change.
@@ -22,6 +24,8 @@ so a rebuild can produce a different ID; compare `/opt/pip-freeze.txt` if result
 fastapi 0.163.1, opentelemetry 1.45.2, databricks-sdk 0.156.0, ...). Every package already in NVIDIA's venv is held
 at its version by a constraints file made from its `pip freeze`, and the build fails if any of them changed (NVIDIA's
 image already fails `pip check`, so that can't be the guard); the result is in `/opt/isaaclab-venv/pip-freeze.txt`.
+With moviepy 1.0.3 (and imageio-ffmpeg 0.8.2) added the same way, for `--video` (2026-11-29):
+`homelab/isaaclab:3.0.0-kitless-mlflow3.18.0-moviepy1.0.3` = `sha256:c980cdb92f0fd50c179eda2b73ed3c89663685d4e81a06376ec310cfc034e4b9`.
 The training wrapper `robots/sim/isaaclab/train_mlflow.py` is mounted read-only, not copied, so it changes without a
 rebuild.
 
@@ -98,17 +102,34 @@ P2.7 keeps 15–23 GiB for dgx-2's services (observe, console, gpu, Temporal); t
   (`SIM_MIN_AVAIL_GIB`) is the backstop; raise it if DGXMM changes what it keeps loaded.
 - Bigger runs (more envs, Isaac Sim rendering) need a DGXMM budget entry first (P6.6).
 
+## Policy videos
+
+Every run can leave a video in its MLflow run (P6.5), rendered headless on the GB10 GPU through EGL. The compose
+services set `NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics`, which mounts the driver's EGL/GL libraries; without
+`graphics` the renderers fail.
+
+| | How | In MLflow |
+|---|---|---|
+| MuJoCo (`train_ppo.py`) | After training, the deterministic policy is rolled out for `--video-steps` control steps (default 500; `0` = none) and rendered with MuJoCo's `Renderer` (`MUJOCO_GL=egl`, camera `track` when the environment has one), 640×480 at the control rate; encoded with imageio-ffmpeg's static ffmpeg | `video/policy.mp4` |
+| Isaac Lab (`train_mlflow.py`) | Isaac Lab's own `--video --video_length N --video_interval M` (environment steps), from the **Newton GL visualizer** (the kit-less image has no Kit visualizer, so the wrapper adds `--viz newton` when `--video` is given without `--viz`; `PYGLET_HEADLESS=true`), 1920×1080 at 60 fps; clips are written to the run's `videos/train/` | `video/clip_*.mp4` |
+
+The compose `isaaclab` default command records a 200-step clip every 2000 environment steps. Isaac Lab clips are
+captured during training, so the first ones show the untrained policy; the MuJoCo video is the final policy.
+
+Checked 2026-11-29 on dgx-2: Playground Go1 (3.3 M steps) wrote a 320-frame `video/policy.mp4` (0.9 MB); Isaac Lab
+Cartpole (300 iterations) wrote three clips (0.7–1.6 MB); both downloaded from MLflow and render the scene.
+
 ## Disk
 
-16.4 GB (Isaac Lab kit-less + MLflow client) + 12.5 GB (MuJoCo image) + the BuildKit cache from building the MuJoCo image
+16.4 GB (Isaac Lab kit-less + MLflow client + moviepy) + 12.7 GB (MuJoCo image, with imageio-ffmpeg) + the BuildKit cache from building the MuJoCo image
 (`docker builder du`; `docker builder prune` frees it, the next build then downloads ~4 GB of wheels again).
 After these tests the root disk was 15% used.
 
 ## Next
 
 - P6.5: MLflow is up ([mlflow.md](mlflow.md)); MuJoCo and Isaac Lab RSL-RL runs and `measure.sh`'s footprint log to it.
-  Still to do: a policy video (`MUJOCO_GL=egl` is set in the MuJoCo image; Isaac Lab needs `--video`, which wants a
-  renderer the kit-less image doesn't have), and skrl/rl_games runs (the wrapper only hooks RSL-RL).
+  Policy videos are done (see [Policy videos](#policy-videos)). Still to do: skrl/rl_games runs (the wrapper only
+  hooks RSL-RL).
 - P6.6: sim jobs in the GPU queue with these footprints (Isaac Lab ~3 GiB + 0.4–1.2 GiB GPU; Playground Go1
   ~3 GiB + 2.5 GiB GPU at 8192 envs); DGXMM budget; Temporal train → eval → export → register → PR.
 - P6.3: pull `isaac-sim:6.2.0` and test camera/LiDAR rendering; P6.12: Trivy-scan both images and block egress

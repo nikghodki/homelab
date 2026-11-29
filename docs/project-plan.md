@@ -135,7 +135,7 @@ The docs site's Status page (`docs-site/content/docs/decisions/status.md`) mirro
 | P6.2 | ✅ | Isaac Lab 3.0.0 headless on dgx-2 (#48) |
 | P6.3 | ⏸️ | Isaac Sim 6.2.0 arm64 image exists; not tested |
 | P6.4 | ✅ | MuJoCo Playground 0.2.0 on dgx-2 (#48) |
-| P6.5 | ✅ | MLflow on dgx-2 behind sign-in (#52, #95); Isaac Lab and MuJoCo runs log to it (#66). A policy video is still to do |
+| P6.5 | ✅ | MLflow on dgx-2 behind sign-in (#52, #95); Isaac Lab and MuJoCo runs log to it (#66), with policy videos (`video/*.mp4`, EGL on the GB10) |
 | P6.1, P6.6–P6.12 | ⬜ | |
 
 ### Still to do from the DGXMM/LiteLLM session list
