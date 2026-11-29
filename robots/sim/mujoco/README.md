@@ -1,6 +1,6 @@
 # MuJoCo + MJX + MuJoCo Playground (plan P6.4)
 
-`Dockerfile` builds `homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0` for linux/arm64 (GB10):
+`Dockerfile` builds `homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0-ffmpeg0.6.0` for linux/arm64 (GB10):
 
 | Package | Version | Why |
 |---|---|---|
@@ -9,6 +9,7 @@
 | playground | 0.2.0 | last MJX/JAX release; it has the locomotion suite (Go1, Spot, G1, ...) |
 | brax | 0.14.2 | PPO |
 | mlflow-skinny | 3.18.0 | MLflow client; own layer on top (plan P6.5) |
+| imageio-ffmpeg | 0.6.0 | static ffmpeg for `video/policy.mp4` (mediapy writes it); own layer (P6.5) |
 | warp-lang | 1.12.0 | MJX's Warp backend; 1.19 dropped `warp._src.jax_experimental.ffi.GraphMode` that MJX 3.6 imports |
 
 Playground **1.x** (November 2026) is a rewrite on MuJoCo Warp + PyTorch + RSL-RL and has no locomotion tasks, so

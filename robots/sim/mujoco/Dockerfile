@@ -41,6 +41,13 @@ RUN pip install "mlflow-skinny==${MLFLOW_VERSION}" \
  && pip check \
  && pip freeze > /opt/pip-freeze.txt
 
+# Policy videos (P6.5): imageio-ffmpeg ships a static ffmpeg for linux-aarch64, which mediapy (already installed with
+# Playground) uses to write MP4s. A separate layer, so the JAX/MuJoCo layer above stays cached.
+ARG IMAGEIO_FFMPEG_VERSION=0.6.0
+RUN pip install "imageio-ffmpeg==${IMAGEIO_FFMPEG_VERSION}" \
+ && pip check \
+ && pip freeze > /opt/pip-freeze.txt
+
 # Fetch Menagerie into the package now, so jobs need no egress for robot assets (plan P6.12).
 RUN JAX_PLATFORMS=cpu python -c "from mujoco_playground._src import mjx_env; mjx_env.ensure_menagerie_exists()"
 

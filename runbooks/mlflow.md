@@ -68,7 +68,8 @@ file (`env_file`, `required: false`), so jobs log when it exists and still run w
 `robots/sim/mujoco/train_ppo.py` logs, when `MLFLOW_TRACKING_URI` is set: all PPO hyperparameters, env, backend, JAX
 version and device as params; every `eval/*` metric, `steps_per_s` (since the previous evaluation) and `wall_s` at each
 evaluation; `final/*` (timesteps, wall and JIT time, overall and steady steps/s) at the end; `summary.json`; and the
-policy parameters (Brax `save_params` pickle) as the artifact `policy/policy_params.pkl`. A failed MLflow call prints a
+policy parameters (Brax `save_params` pickle) as the artifact `policy/policy_params.pkl`, plus a video of the trained
+policy, `video/policy.mp4` (`--video-steps`, default 500; [simulation.md](simulation.md#policy-videos)). A failed MLflow call prints a
 line and turns logging off; it never stops training. A crashed run is marked `FAILED`.
 
 ### Isaac Lab (RSL-RL)
@@ -86,7 +87,8 @@ experiment `sim-isaaclab` (or `MLFLOW_EXPERIMENT_NAME`), run name `<task>-<itera
   `Train/mean_episode_length`, `Perf/total_fps` (environment steps/s), `Perf/collection_time`, `Perf/learning_time`,
   `Loss/*`, `Policy/mean_std` and the task's `Episode/*` or `Metrics/*` (Cartpole: `Metrics/success_rate`);
 - at the end: `final/*` (iterations, timesteps, wall, median and last steps/s, mean reward and episode length),
-  `summary.json`, and the final checkpoint `checkpoint/model_<it>.pt` (intermediate checkpoints stay in the volume).
+  `summary.json`, the final checkpoint `checkpoint/model_<it>.pt` (intermediate checkpoints stay in the volume) and,
+  for runs with `--video`, the clips as `video/clip_*.mp4` ([simulation.md](simulation.md#policy-videos)).
 
 As in `train_ppo.py`, a failed MLflow call prints one line and turns logging off; training continues. A run that
 crashes ends `FAILED`; one stopped by `docker stop` (or `measure.sh`'s watchdog: the wrapper handles SIGTERM, which
