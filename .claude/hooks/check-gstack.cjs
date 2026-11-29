@@ -14,11 +14,11 @@ const roots = [process.env.GSTACK_ROOT || ''].concat([
   '.claude/skills/gstack', '.codex/skills/gstack', '.factory/skills/gstack', '.kiro/skills/gstack',
   '.config/opencode/skills/gstack', '.slate/skills/gstack', '.cursor/skills/gstack', '.openclaw/skills/gstack',
   '.hermes/skills/gstack', '.gbrain/skills/gstack', '.copilot/skills/gstack', '.gemini/antigravity-cli/skills/gstack', '.gemini/skills/gstack', '.gstack/repos/gstack',
-  // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal -- HOME and fixed relative paths, no attacker-controlled segments
-  ].map((rel) => path.join(home, rel)));
+].map((rel) => path.join(home, rel))); // nosemgrep: path-join-resolve-traversal -- HOME and fixed relative paths, no attacker-controlled segments
 const gstackRoot = roots.find((root) => {
-  try { // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal -- root comes from the fixed roots list, no attacker input
-    return root !== '' && fs.statSync(path.join(root, 'bin')).isDirectory(); } catch { return false; }
+  try {
+    return root !== '' && fs.statSync(path.join(root, 'bin')).isDirectory(); // nosemgrep: path-join-resolve-traversal -- root comes from the fixed roots list, no attacker input
+  } catch { return false; }
 });
 
 if (gstackRoot) {
