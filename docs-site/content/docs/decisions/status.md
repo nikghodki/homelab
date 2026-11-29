@@ -92,7 +92,7 @@ and Hermes motion only through it, #73, #87; the on-blocks test needs **you**) �
 
 ## Phase 6 (simulation and robot learning)
 
-P6.2 ✅ (Isaac Lab) · P6.3 ⏸️ (Isaac Sim image exists, untested) · P6.4 ✅ (MuJoCo Playground) · P6.5 ✅ (MLflow, #52,
+P6.2 ✅ (Isaac Lab) · P6.3 🔄 (Isaac Sim on dgx-1: RTX camera/LiDAR check passes, WebRTC livestream up) · P6.4 ✅ (MuJoCo Playground) · P6.5 ✅ (MLflow, #52,
 #66, policy videos) · P6.1, P6.6–P6.12 ⬜.
 
 ## Waiting on the user

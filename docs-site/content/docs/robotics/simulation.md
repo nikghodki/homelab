@@ -1,10 +1,10 @@
 ---
-title: "Simulation (Isaac Lab and MuJoCo)"
-description: "On-demand simulation jobs on dgx-2: images, how to run them, measured throughput and memory, the memory caps, and MLflow logging."
+title: "Simulation (Isaac Lab, MuJoCo, Isaac Sim)"
+description: "On-demand simulation: training jobs on dgx-2, Isaac Sim RTX sensors and the livestreamed UI on dgx-1; images, how to run them, measured throughput and memory, MLflow logging."
 ---
 
-Isaac Lab 3.0 and MuJoCo Playground run as on-demand containers on **dgx-2 only** (dgx-1 serves models). Plan P6.2,
-P6.4; `hosts/stacks/sim/compose.yaml`; runbooks/simulation.md.
+Isaac Lab 3.0 and MuJoCo Playground run as on-demand training containers on **dgx-2**; Isaac Sim 6.2 runs on
+**dgx-1**. Plan P6.2–P6.4; `hosts/stacks/sim/compose.yaml`; runbooks/simulation.md.
 
 ## Jobs
 
@@ -20,6 +20,28 @@ Both services are in the compose profile `jobs`: they never start on their own (
 Both images live only in dgx-2's local Docker (MuJoCo isn't built in CI: about 12 GB of CUDA wheels). Compose builds
 only when a tag is missing: bump the tag when a Dockerfile changes.
 
+
+## Isaac Sim (dgx-1)
+
+Isaac Sim 6.2.0 from NGC (`nvcr.io/nvidia/isaac-sim:6.2.0`, pinned by digest) is the full simulator: RTX cameras
+(RGB, depth) and RTX LiDAR, which Isaac Lab's kit-less image can't render, plus the Kit UI. It runs on dgx-1 because
+dgx-1 has ~100 GiB free and dgx-2 ~27 GiB with DGXMM loaded. Compose profile `isaacsim`; starting it accepts NVIDIA's
+Isaac Sim license (`ACCEPT_EULA=Y`), and usage data collection stays off (`PRIVACY_CONSENT` unset).
+
+| Service | What |
+|---|---|
+| `isaacsim-smoke` | `robots/sim/isaacsim/sensor_smoke.py`, headless: a scene with no asset downloads, one RTX camera frame (RGB + depth) and one RTX LiDAR scan, written to volume `sim_isaacsim-out`; exit 1 on a blank image, no points or an error. 26 s with a warm shader cache, ~3 min cold |
+| `isaacsim` | The full Isaac Sim app streamed over WebRTC (host network: 49100/tcp signaling, 47998/udp media). On demand, `restart: "no"`; 3.5 GiB + 2.2 GB GPU idle |
+| `isaacsim-viewer` | NVIDIA's browser WebRTC client (vendored from the image's `isaac-sim-web-viewer` skill), `http://192.168.86.44:8210` |
+| `isaacsim-init` | Hands the cache volumes to the image's user 1234 before the others start |
+
+**The UI:** `docker compose -f hosts/stacks/sim/compose.yaml --profile isaacsim up -d isaacsim-viewer` on dgx-1, then
+open `http://192.168.86.44:8210` in a Chromium browser on the home LAN (one tab at a time). Stop with `down`. Nothing
+here authenticates, so it is LAN-only, not a `*.nghodki.ai` site. The front door can't carry it anyway: its HTTPS pages
+can't open the viewer's `ws://` signaling, and Caddy can't proxy the UDP media.
+
+**MuJoCo** has no web UI (its viewer is a desktop window); watch MuJoCo and Isaac Lab policies as the MLflow videos
+below.
 
 ## Policy videos
 
@@ -92,8 +114,7 @@ Test runs with measure.sh logging (2026-11-15, about 114 GiB available before ea
 - Isaac Lab 3.0 has no `--headless` flag (kit-less is headless unless `--viz`), and ships no wheeled-robot task; Anymal-D
   stands in until our own robot task (P6.1, P6.7).
 - XLA prints `xtile_compiler.cc` autotune errors on GB10; training continues.
-- Isaac Sim (P6.3): `nvcr.io/nvidia/isaac-sim:6.2.0` (arm64, 9.3 GB) and the full Isaac Lab image exist; DGX Spark is
-  the only supported aarch64 system. Not pulled or tested.
+- DGX Spark is the only aarch64 system Isaac Sim supports (no cuRobo/cuMotion).
 - Disk: 16.3 GB + 12.4 GB of images plus the BuildKit cache (`docker builder prune` frees it).
 - Playground 1.x (Nov 2026) is a rewrite without locomotion tasks, so 0.2.0 is pinned. warp-lang stays at 1.12.0
   (1.19 dropped an API MJX 3.6 imports).

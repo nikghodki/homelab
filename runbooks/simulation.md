@@ -1,6 +1,7 @@
-# Simulation on dgx-2 (plan P6.2, P6.4)
+# Simulation (plan P6.2–P6.4)
 
-Isaac Lab 3.0 and MuJoCo Playground run as on-demand containers on **dgx-2** only (dgx-1 serves models). The jobs
+Isaac Lab 3.0 and MuJoCo Playground run as on-demand training containers on **dgx-2**; Isaac Sim 6.2 (RTX sensors and
+the livestreamed UI) on **dgx-1**, see [Isaac Sim](#isaac-sim-rtx-camera-and-lidar-on-dgx-1). The jobs
 are services of `hosts/stacks/sim/compose.yaml` in the `jobs` profile: they never start on their own
 (`restart: "no"`), are capped at 16 GiB of cgroup memory, drop all capabilities and are removed when they exit.
 
@@ -85,9 +86,70 @@ Notes:
   ground-robot example until our own robot task (P6.1, P6.7) exists.
 - XLA prints `xtile_compiler.cc` errors while autotuning GEMM fusions on the GB10; they are failed autotune
   candidates, training continues.
-- Isaac Sim (P6.3): `nvcr.io/nvidia/isaac-sim:6.2.0` (9.3 GB compressed, arm64) and the full
-  `nvcr.io/nvidia/isaac-lab:3.0.0` (14.9 GB) exist for arm64; NVIDIA's requirements page lists DGX Spark as the only
-  supported aarch64 system (cuRobo/cuMotion not supported). Not pulled or tested.
+- Isaac Sim (P6.3) runs on dgx-1: see [Isaac Sim](#isaac-sim-rtx-camera-and-lidar-on-dgx-1). NVIDIA's requirements
+  page lists DGX Spark as the only supported aarch64 system (cuRobo/cuMotion not supported).
+
+## Isaac Sim (RTX camera and LiDAR, on dgx-1)
+
+Isaac Sim 6.2.0 (`nvcr.io/nvidia/isaac-sim:6.2.0`, pinned by digest `sha256:a025b65a…`, 9.3 GB download, 17–27 GB on
+disk) is the full simulator with the RTX renderer: RTX cameras (RGB, depth, segmentation) and RTX LiDAR/radar, plus
+the Kit UI. Isaac Lab's kit-less image (above) cannot render those sensors. It runs on **dgx-1**: dgx-2 has
+~27 GiB available with DGXMM's engine loaded, dgx-1 ~100 GiB. Starting Isaac Sim accepts the
+[NVIDIA Isaac Sim license](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/)
+(`ACCEPT_EULA=Y` in compose). `PRIVACY_CONSENT` is unset, so NVIDIA's usage data collection stays off.
+
+The services are in the compose file's `isaacsim` profile. Copy the folders to dgx-1's checkout as for dgx-2, then:
+
+```bash
+C="docker compose -f hosts/stacks/sim/compose.yaml --profile isaacsim"
+$C run --rm isaacsim-smoke        # headless RTX camera + LiDAR check, exit 0 = ok (~25 s; first run ~3 min)
+$C up -d isaacsim-viewer          # Isaac Sim with the WebRTC livestream, and the browser viewer
+$C down                           # stop both (frees ~4 GiB + ~2 GB GPU)
+```
+
+- `isaacsim-init` (run automatically) gives the cache volumes to the image's user 1234: none of those paths exist in the
+  image, so new volumes would be root's. The volumes keep compiled RTX shaders; the first start spends ~150 s on them.
+- `isaacsim-smoke` (`robots/sim/isaacsim/sensor_smoke.py`) builds a scene without downloading assets (dome light,
+  ground, three cubes), renders one 640×480 RGB + depth frame with an RTX camera and one scan with the
+  `Example_Rotary` RTX LiDAR, and writes `camera_rgb.png`, `camera_depth.npy`, `lidar_points.npy` and `summary.json`
+  to the `sim_isaacsim-out` volume. It fails (exit 1) on a blank image, no depth, no LiDAR points or a Python error
+  (Kit itself exits 0 after an uncaught exception, so the script exits explicitly).
+
+### Watching Isaac Sim live (the UI)
+
+`isaacsim` runs the full Isaac Sim app (`runheadless.sh`, the "Isaac Sim Full Streaming" experience: stage, viewport,
+property panels, play/stop) and streams it over WebRTC. `isaacsim-viewer` is NVIDIA's browser client (vendored in
+`robots/sim/isaacsim/web-viewer` from the image's `isaac-sim-web-viewer` skill), so no desktop app is needed:
+
+1. `$C up -d isaacsim-viewer` on dgx-1; `isaacsim` turns healthy when its signaling port listens (~35 s with a warm
+   cache).
+2. From a device on the home LAN, open **http://192.168.86.44:8210** in Chrome, Edge or another Chromium browser.
+   Only one tab can be connected at a time.
+3. Stop with `$C down` when done: Isaac Sim keeps the GPU busy while it runs.
+
+| Port (dgx-1, host network) | What |
+|---|---|
+| 8210/tcp | the viewer page, bound to `ISAACSIM_HOST` only |
+| 49100/tcp | WebRTC signaling (Kit binds all interfaces) |
+| 47998/udp | WebRTC media |
+
+There is no authentication or TLS on any of these, which is why the stream is LAN-only and on demand rather than a
+`*.nghodki.ai` site: the front door is HTTPS, a page served from it cannot open the viewer's plain `ws://` signaling
+(mixed content), and the media is UDP, which Caddy cannot proxy. `ISAACSIM_HOST` (default `192.168.86.44`) is the
+address the browser uses for signaling and media and is compiled into the viewer; for a tailnet client set it to
+dgx-1's Tailscale address and rebuild (`ISAACSIM_HOST=100.65.137.82 $C up -d --build isaacsim-viewer`).
+
+MuJoCo has no web UI of its own: its interactive viewer (`python -m mujoco.viewer`) is a desktop GLFW window. The
+homelab way to see MuJoCo (and Isaac Lab) policies is the [policy videos](#policy-videos) in MLflow.
+
+Checked 2026-11-29 on dgx-1:
+
+- Smoke: RGB 640×480 (mean 133, std 39), depth 12.4–58.7 m, LiDAR 286 125 points; 180 s on a cold cache, 26 s warm;
+  exit 1 when it times out.
+- Livestream: healthy in 36 s, 3.5 GiB memory + 2.2 GB GPU idle, MemAvailable stayed at ~102 GiB. Signaling
+  upgrades to a WebSocket. A headless Playwright Chromium on dgx-1 started a session: ICE connected and ~100 KB/s of
+  video arrived. It decoded no frames because Playwright's Chromium has no H.264 decoder. Viewing in desktop Chrome
+  is still to be checked.
 
 ## Memory budget
 
@@ -100,7 +162,7 @@ P2.7 keeps 15–23 GiB for dgx-2's services (observe, console, gpu, Temporal); t
   Isaac Lab via `--num_envs`.
 - Run one job at a time, and only when `free -g` shows room above the reserve. `measure.sh`'s watchdog
   (`SIM_MIN_AVAIL_GIB`) is the backstop; raise it if DGXMM changes what it keeps loaded.
-- Bigger runs (more envs, Isaac Sim rendering) need a DGXMM budget entry first (P6.6).
+- Bigger runs (more envs) need a DGXMM budget entry first (P6.6). Isaac Sim runs on dgx-1 (see above).
 
 ## Policy videos
 
@@ -121,9 +183,10 @@ Cartpole (300 iterations) wrote three clips (0.7–1.6 MB); both downloaded from
 
 ## Disk
 
-16.4 GB (Isaac Lab kit-less + MLflow client + moviepy) + 12.7 GB (MuJoCo image, with imageio-ffmpeg) + the BuildKit cache from building the MuJoCo image
+dgx-2: 16.4 GB (Isaac Lab kit-less + MLflow client + moviepy) + 12.7 GB (MuJoCo image, with imageio-ffmpeg) + the BuildKit cache from building the MuJoCo image
 (`docker builder du`; `docker builder prune` frees it, the next build then downloads ~4 GB of wheels again).
-After these tests the root disk was 15% used.
+After these tests the root disk was 15% used. dgx-1: Isaac Sim 17.1 GB + the viewer 0.5 GB + the cache volumes
+(~0.6 GB).
 
 ## Next
 
@@ -132,5 +195,6 @@ After these tests the root disk was 15% used.
   hooks RSL-RL).
 - P6.6: sim jobs in the GPU queue with these footprints (Isaac Lab ~3 GiB + 0.4–1.2 GiB GPU; Playground Go1
   ~3 GiB + 2.5 GiB GPU at 8192 envs); DGXMM budget; Temporal train → eval → export → register → PR.
-- P6.3: pull `isaac-sim:6.2.0` and test camera/LiDAR rendering; P6.12: Trivy-scan both images and block egress
+- P6.3: view the livestream from desktop Chrome on the LAN. Next, put a robot in the Isaac Sim scene: our robot's
+  USD once P6.1 has it. P6.12: Trivy-scan the images and block egress
   from job containers (Playground needs none at run time; Isaac Lab fetches task assets from NVIDIA's Omniverse content S3/CloudFront at run time).
