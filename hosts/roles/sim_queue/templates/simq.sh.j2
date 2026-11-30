@@ -1,0 +1,11 @@
+#!/bin/sh
+# Managed by homelab Ansible (role sim_queue). The sim job queue CLI (runbooks/sim-queue.md); runs as the worker's
+# user, which holds the Temporal certificate.
+set -e
+if [ "$(id -un)" != "{{ sim_queue_user }}" ]; then
+  exec sudo -u {{ sim_queue_user }} "$0" "$@"
+fi
+set -a
+. {{ sim_queue_etc }}/simq.env
+set +a
+exec {{ sim_queue_root }}/venv/bin/python -m simq.cli "$@"
