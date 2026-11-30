@@ -1,6 +1,6 @@
 # Sim job queue (plan P6.6)
 
-Sim training jobs (the `jobs` profile of `hosts/stacks/sim`: `mujoco`, `isaaclab`) go through a Temporal workflow
+Sim training jobs (the `jobs` profile of `hosts/stacks/sim`: `mujoco`, `isaaclab`, `playground1`) go through a Temporal workflow
 instead of a shell: **wait for memory → train → evaluate → register**. One job runs at a time on dgx-2; the rest wait
 in Temporal, survive restarts and show up in the Temporal UI (namespace `sim`).
 
@@ -38,9 +38,10 @@ memory wait included), `--wait`.
    job's MLflow run. The worker runs one activity at a time, so the check and the start belong to the same job and
    jobs train one after another. Never retried: a failed job fails the workflow (its log is in the result).
 2. **Evaluate**: the run's last value of the service's reward metric (`eval/episode_reward` for MuJoCo Playground,
-   `final/mean_reward` for Isaac Lab) against `--min-reward`. The verdict goes on the run as tag `simq.eval`.
+   `final/mean_reward` for Isaac Lab and Playground 1.x) against `--min-reward`. The verdict goes on the run as tag `simq.eval`.
 3. **Register** (with `--register`, gate passed): a new version of the registered model, source
-   `runs:/<run>/policy` (MuJoCo) or `runs:/<run>/checkpoint` (Isaac Lab), tags `sim.service`, `sim.args`.
+   `runs:/<run>/policy` (MuJoCo 0.2.0) or `runs:/<run>/checkpoint` (Isaac Lab, Playground 1.x), tags `sim.service`,
+   `sim.args`.
 
 Export to ONNX/TensorRT (P6.8) is the next step to add between evaluate and register.
 
@@ -61,6 +62,8 @@ the worker, which cancels a running job, so deploy when `simq list` shows nothin
   version 1 `READY` with source `runs:/c58b4ef0…/policy`; the run has `simq.eval` and the `measure/*` metrics.
 - Isaac Lab Cartpole (5000 iterations) cancelled while training: the container stopped within 5 s, workflow `CANCELED`.
 - `sim-worker.crt` can reach namespace `sim` only (`ns:sim:writer`).
+- Playground 1.x `SO101PickCube`, 300 iterations, `--min-reward 1 --register so101-pick-cube`: 665 s, reward 189,
+  version 1 from `checkpoint/model_299.pt`.
 
 ## Not done yet (rest of P6.6)
 

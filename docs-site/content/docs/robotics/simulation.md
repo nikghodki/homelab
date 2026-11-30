@@ -15,6 +15,7 @@ Both services are in the compose profile `jobs`: they never start on their own (
 | Service | Image | What |
 |---|---|---|
 | `isaaclab` | `homelab/isaaclab:3.0.0-kitless-mlflow3.18.0-moviepy1.0.3`, built locally from `robots/sim/isaaclab/Dockerfile`: NVIDIA's `nvcr.io/nvidia/isaac-lab:3.0.0-kitless` (NGC, multi-arch, pinned by digest) plus only `mlflow-skinny` 3.18.0 (every existing package held at its version; the build fails if one changes) | Isaac Lab 3.0.0, Newton physics, headless, no Isaac Sim (no EULA, no RTX rendering). Ubuntu 24.04, Python 3.12, PyTorch 2.11 cu130, RSL-RL 5.5.1, skrl 2.1.0. Entrypoint `robots/sim/isaaclab/train_mlflow.py` (mounted read-only, takes the `isaaclab` command's arguments). Logs in volume `sim_isaaclab-logs` |
+| `playground1` | `homelab/mujoco-playground:1.1.0-torch2.11.0-mlflow3.18.0`, built locally from `robots/sim/playground1` | MuJoCo 4.0 + MuJoCo Warp 4.0 + Playground 1.1.0, PyTorch 2.11 cu130, RSL-RL 5.4.2. Other tasks than 0.2.0: SO-101/Trossen pick-cube (state and pixels), Cartpole, G1 motion tracking. Menagerie assets in the image (no egress). SO-101 pick-cube, 300 iterations: 661 s, 89.5 k steps/s, final reward 189 |
 | `mujoco` | `homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0-ffmpeg0.6.0`, built locally from `robots/sim/mujoco` | MuJoCo 3.6 + MJX + Playground 0.2.0, JAX 0.9.2 on CUDA 13, Brax 0.14.2 PPO, warp-lang 1.12.0, mlflow-skinny 3.18.0. `XLA_PYTHON_CLIENT_PREALLOCATE=false`, `XLA_PYTHON_CLIENT_MEM_FRACTION=0.15` |
 
 Both images live only in dgx-2's local Docker (MuJoCo isn't built in CI: about 12 GB of CUDA wheels). Compose builds
@@ -129,6 +130,7 @@ Test runs with measure.sh logging (2026-11-15, about 114 GiB available before ea
 - XLA prints `xtile_compiler.cc` autotune errors on GB10; training continues.
 - DGX Spark is the only aarch64 system Isaac Sim supports (no cuRobo/cuMotion).
 - Disk: 16.3 GB + 12.4 GB of images plus the BuildKit cache (`docker builder prune` frees it).
-- Playground 1.x (Nov 2026) is a rewrite without locomotion tasks, so 0.2.0 is pinned. warp-lang stays at 1.12.0
+- Playground 1.x (Nov 2026) is a rewrite with other tasks (no quadruped locomotion), so 0.2.0 stays for Go1/Spot next
+  to the 1.1.0 image. In the 0.2.0 image warp-lang stays at 1.12.0
   (1.19 dropped an API MJX 3.6 imports).
 - Isaac Lab fetches task assets from NVIDIA's Omniverse content at run time (relevant for P6.12, no-egress jobs).

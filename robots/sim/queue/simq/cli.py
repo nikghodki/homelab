@@ -66,6 +66,10 @@ async def run(a: argparse.Namespace) -> int:
     print(f"{a.id}: {d.status.name if d.status else '?'}")
     if d.status and d.status.name == "RUNNING":
         print("phase:", await h.query(SimJob.phase))
+        # The running activity's last heartbeat: "waiting: MemAvailable ..." or the job log's last line.
+        for pa in d.raw_description.pending_activities:
+            if pa.heartbeat_details.payloads:
+                print("progress:", pa.heartbeat_details.payloads[0].data.decode(errors="replace").strip('"')[:200])
     elif d.status and d.status.name == "COMPLETED":
         print(json.dumps(asdict(await h.result(result_type=JobResult)), indent=2))
     return 0

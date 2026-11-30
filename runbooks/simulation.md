@@ -9,6 +9,7 @@ are services of `hosts/stacks/sim/compose.yaml` in the `jobs` profile: they neve
 |---|---|---|
 | `isaaclab` | `homelab/isaaclab:3.0.0-kitless-mlflow3.18.0-moviepy1.0.3`, built locally from `robots/sim/isaaclab`: NVIDIA's `nvcr.io/nvidia/isaac-lab:3.0.0-kitless@sha256:d47169952b55effb46dba8f79761d381532b521561ecba38a3019adc7648884b` (NGC, multi-arch) plus only the MLflow client and moviepy (videos) | Isaac Lab 3.0.0, Newton physics, headless, no Isaac Sim ([README](../robots/sim/isaaclab/README.md)) |
 | `mujoco` | `homelab/mujoco-playground:0.2.0-jax0.9.2-mlflow3.18.0-ffmpeg0.6.0`, built locally from `robots/sim/mujoco` ([README](../robots/sim/mujoco/README.md)) | MuJoCo 3.6 + MJX + Playground 0.2.0, JAX 0.9.2 on CUDA 13, Brax PPO |
+| `playground1` | `homelab/mujoco-playground:1.1.0-torch2.11.0-mlflow3.18.0`, built locally from `robots/sim/playground1` ([README](../robots/sim/playground1/README.md)) | MuJoCo 4.0 + MuJoCo Warp 4.0 + Playground 1.1.0, PyTorch 2.11 cu130, RSL-RL 5.4.2: arm manipulation, Cartpole, G1 motion tracking |
 
 Images live only in dgx-2's local Docker; nothing is pushed. Local image ID of the build measured below:
 `homelab/mujoco-playground:0.2.0-jax0.9.2` = `sha256:e094ad5add01c7365722508a2467b0afa50cedcdabd71b114e48850bc61a038e`.
@@ -88,6 +89,39 @@ Notes:
   candidates, training continues.
 - Isaac Sim (P6.3) runs on dgx-1: see [Isaac Sim](#isaac-sim-rtx-camera-and-lidar-on-dgx-1). NVIDIA's requirements
   page lists DGX Spark as the only supported aarch64 system (cuRobo/cuMotion not supported).
+
+## MuJoCo Playground 1.x
+
+Playground 1.x is a rewrite on MuJoCo Warp + PyTorch + RSL-RL with **other tasks** than 0.2.0, so both images are
+kept: 0.2.0 (`mujoco`) for the MJX/JAX locomotion suite (Go1, Spot, G1 joystick), 1.1.0 (`playground1`) for
+
+| Task (`--env`) | What |
+|---|---|
+| `SO101PickCube`, `SO101PickCubeVision` | pick a cube with the SO-101 arm (state / pixels); 1.x ships the SO-101 real-robot driver and deploy code |
+| `TrossenPickCube`, `TrossenPickCubeVision` | the same with the Trossen WidowX AI arm |
+| `CartpoleBalance`, `CartpoleSwingUp`, `CartpoleBalanceVision` | DM Control Cartpole |
+| `G1WholeBodyTracking` | Unitree G1 humanoid motion tracking |
+
+```bash
+docker compose -f hosts/stacks/sim/compose.yaml --profile jobs run --rm playground1 \
+  --env SO101PickCube --overrides '{"max_iterations": 300}'
+simq submit playground1 --min-reward 1 --register so101-pick-cube -- --env SO101PickCube --overrides '{"max_iterations": 300}'
+```
+
+Arguments are those of `python -m mujoco_playground.rl.rsl_rl.train` (`--env`, `--overrides` for the runner config,
+`--env_overrides`, `--seed`). `robots/sim/playground1/train_mlflow.py` runs it in-process and tees RSL-RL's TensorBoard
+scalars into MLflow (experiment `sim-playground1`): per-iteration metrics, `final/mean_reward`, `final/steps_per_s_median`
+and the last checkpoint as `checkpoint/model_<it>.pt`. The image carries the MuJoCo Menagerie folders the tasks load
+(at the commit Playground 1.1.0 pins), so jobs need no egress; checked with `--network none`. Warp's compiled kernels
+are kept in volume `sim_playground1-warp`.
+
+Image `homelab/mujoco-playground:1.1.0-torch2.11.0-mlflow3.18.0` = `sha256:162c52f63e174775af29a408276a1e4f37a0a7764f7abae268aab5384a022099`
+(PyTorch 2.11.0 from PyTorch's cu130 index; `pip check` allows only the known "nvidia-cusparselt-cu13 is not supported
+on this platform" line, a CUDA wheel without a linux-aarch64 build).
+
+Checked 2026-11-29 on dgx-2, through the job queue: `SO101PickCube`, 300 iterations (196 608 environment steps each): 661 s,
+median 89.5 k steps/s, GPU 82% mean, container peak 3.0 GiB + 4.7 GiB GPU, final mean reward 189 (from −0.2 at the
+start); `so101-pick-cube` version 1 registered from `checkpoint/model_299.pt`.
 
 ## Isaac Sim (RTX camera and LiDAR, on dgx-1)
 
