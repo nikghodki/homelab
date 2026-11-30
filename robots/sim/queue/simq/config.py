@@ -9,10 +9,12 @@ TASK_QUEUE = "sim-dgx-2"
 
 # What the evaluation reads and what gets registered, per compose service of hosts/stacks/sim.
 # MuJoCo Playground (train_ppo.py) logs eval/episode_reward at every evaluation and the final policy under policy/;
-# Isaac Lab (train_mlflow.py) logs final/mean_reward and the last checkpoint under checkpoint/.
+# Isaac Lab (isaaclab/train_mlflow.py) logs final/mean_reward and the last checkpoint under checkpoint/.
 SERVICES = {
     "mujoco": {"metric": "eval/episode_reward", "artifact": "policy"},
     "isaaclab": {"metric": "final/mean_reward", "artifact": "checkpoint"},
+    # MuJoCo Playground 1.x (robots/sim/playground1/train_mlflow.py): final/mean_reward, the last checkpoint.
+    "playground1": {"metric": "final/mean_reward", "artifact": "checkpoint"},
 }
 
 

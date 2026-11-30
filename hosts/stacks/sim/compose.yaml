@@ -69,6 +69,24 @@ services:
       - mujoco-cache:/home/sim/.cache
     command: ["--env", "Go1JoystickFlatTerrain", "--timesteps", "20000000"]
 
+  # MuJoCo Playground 1.1.0 (MuJoCo Warp + PyTorch 2.11 cu130 + RSL-RL), built locally from robots/sim/playground1.
+  # Different tasks from 0.2.0 above: SO-101 and Trossen pick-cube (also from pixels), Cartpole, G1 motion tracking.
+  # Arguments are those of `python -m mujoco_playground.rl.rsl_rl.train`; train_mlflow.py logs the run to MLflow.
+  playground1:
+    <<: *job
+    image: homelab/mujoco-playground:1.1.0-torch2.11.0-mlflow3.18.0   # bump when the image changes
+    build:
+      context: ../../../robots/sim/playground1
+    env_file:
+      - path: /etc/homelab/mlflow-client.env
+        required: false
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics
+    volumes:
+      - playground1-warp:/tmp/wp_kernel_cache
+    command: ["--env", "SO101PickCube"]
+
 volumes:
   isaaclab-logs:
   mujoco-cache:
+  playground1-warp:

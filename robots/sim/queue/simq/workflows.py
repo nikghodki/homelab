@@ -18,7 +18,7 @@ with workflow.unsafe.imports_passed_through():
 
 @dataclass
 class JobSpec:
-    service: str                                    # a compose service of hosts/stacks/sim: mujoco or isaaclab
+    service: str                                    # a compose service of hosts/stacks/sim: mujoco, isaaclab, playground1
     args: list[str] = field(default_factory=list)   # the service's arguments; none = its default command
     needs_gib: float = 6.0                          # the job's memory footprint (cgroup + GPU), for the start check
     min_reward: float | None = None                 # evaluation gate on the service's reward metric; None = no gate
@@ -65,7 +65,7 @@ class SimJob:
             raise ApplicationError(f"unknown service {spec.service!r}; one of {sorted(SERVICES)}", non_retryable=True)
         once = RetryPolicy(maximum_attempts=1)
 
-        self._phase = "waiting for memory, then training"
+        self._phase = "train"  # waits for memory, then runs; `simq show` adds the activity's last heartbeat
         train: TrainResult = await workflow.execute_activity(
             "train", spec, result_type=TrainResult,
             start_to_close_timeout=timedelta(hours=spec.max_hours), heartbeat_timeout=timedelta(minutes=2),
