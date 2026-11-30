@@ -53,6 +53,10 @@ all:
     observe:
       hosts:
         dgx-2:
+    # The sim job queue worker (playbooks/sim-queue.yml, runbooks/sim-queue.md)
+    sim_queue:
+      hosts:
+        dgx-2:
     # Isaac Sim (RTX sensors, the livestreamed UI; playbooks/isaacsim.yml, runbooks/simulation.md)
     isaacsim:
       hosts:

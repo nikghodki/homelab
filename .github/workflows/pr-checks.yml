@@ -225,6 +225,12 @@ jobs:
         run: |
           pip install -q --require-hashes --no-deps --target "$RUNNER_TEMP/ops-agent-deps" -r requirements.txt
           PYTHONPATH=".:$RUNNER_TEMP/ops-agent-deps" python -m pytest -q tests
+      - name: Sim job queue (SimJob workflow with stub activities, gate, CLI)
+        if: ${{ !cancelled() && steps.scope.outputs.code == 'true' && steps.pyci.outcome == 'success' }}
+        working-directory: robots/sim/queue
+        run: |
+          pip install -q --require-hashes --no-deps --target "$RUNNER_TEMP/simq-deps" -r requirements.txt
+          PYTHONPATH=".:$RUNNER_TEMP/simq-deps" python -m pytest -q tests
 
   scans:
     name: Scans (code, dependencies, AI scanners, AIBOM)

@@ -136,7 +136,8 @@ The docs site's Status page (`docs-site/content/docs/decisions/status.md`) mirro
 | P6.3 | 🔄 | Isaac Sim 6.2.0 on dgx-1: headless RTX camera + LiDAR check passes; WebRTC livestream at https://isaac.nghodki.ai (sign-in, LAN). Left: our robot in the scene |
 | P6.4 | ✅ | MuJoCo Playground 0.2.0 on dgx-2 (#48) |
 | P6.5 | ✅ | MLflow on dgx-2 behind sign-in (#52, #95); Isaac Lab and MuJoCo runs log to it (#66), with policy videos (`video/*.mp4`, EGL on the GB10) |
-| P6.1, P6.6–P6.12 | ⬜ | |
+| P6.6 | 🔄 | Temporal job queue on dgx-2 (runbooks/sim-queue.md): `simq submit` → wait for memory → train → evaluate → register in MLflow, one job at a time. Left: `jobs.submit` MCP tool with approval, DGXMM budget, PR |
+| P6.1, P6.7–P6.12 | ⬜ | |
 
 ### Still to do from the DGXMM/LiteLLM session list
 - Done 2026-11-15: P0.14, P0.7 dead routes, P2.4, P2.6 (LiteLLM), P1.11 judge, the skill-scanner judge on both Jetson

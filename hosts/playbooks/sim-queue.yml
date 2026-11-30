@@ -1,0 +1,14 @@
+# The sim job queue worker on dgx-2 (plan P6.6; runbooks/sim-queue.md). Needs the Temporal namespace `sim`
+# (playbooks/jobs.yml) and the MLflow client settings (playbooks/ml.yml). Always --check --diff first; a run that
+# changes the worker restarts it, which cancels a running job, so deploy when `simq list` shows nothing running.
+- name: Sim job queue
+  hosts: sim_queue
+  become: true
+  pre_tasks:
+    - name: Load the Temporal certificate keys from SOPS
+      community.sops.load_vars:
+        file: "{{ playbook_dir }}/../../secrets/pki.enc.yaml"
+        name: pki_secrets
+      no_log: true
+  roles:
+    - role: sim_queue

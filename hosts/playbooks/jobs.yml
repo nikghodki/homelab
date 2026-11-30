@@ -26,6 +26,7 @@
     jobs_namespaces:
       - {name: homelab, retention: 7d, description: "Homelab jobs (runbooks/temporal.md)"}
       - {name: ops-agent, retention: 30d, description: "Ops agent incidents and maintenance (decision 0013)"}
+      - {name: sim, retention: 30d, description: "Sim job queue, train -> eval -> register (plan P6.6, runbooks/sim-queue.md)"}
   roles:
     - role: compose_stack
       vars:

@@ -47,6 +47,15 @@ interface, so an nftables table (`isaacsim_signal_guard`) keeps it to loopback, 
 **MuJoCo** has no web UI (its viewer is a desktop window); watch MuJoCo and Isaac Lab policies as the MLflow videos
 below.
 
+## Job queue
+
+Training jobs can go through Temporal instead of a shell (P6.6; runbooks/sim-queue.md): on dgx-2,
+`simq submit <mujoco|isaaclab> [--min-reward R] [--register NAME] -- <args>` starts workflow `SimJob` in namespace
+`sim`. The worker (systemd `simq-worker`, `robots/sim/queue`) runs one job at a time: it waits until MemAvailable
+covers dgx-2's 18 GiB reserve plus the job's footprint, runs it through `measure.sh` (samples, watchdog, MLflow),
+checks the run's reward metric against the gate, and registers the policy/checkpoint as a new MLflow model version.
+`simq list`, `show`, `cancel` (stops the container). A 3 M-step Go1 run went through end to end in 108 s.
+
 ## Policy videos
 
 Each run logs a video to MLflow (P6.5), rendered headless on the GB10 GPU with EGL (the services set the driver's

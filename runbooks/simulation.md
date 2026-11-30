@@ -194,8 +194,9 @@ After these tests the root disk was 15% used. dgx-1: Isaac Sim 17.1 GB + the vie
 - P6.5: MLflow is up ([mlflow.md](mlflow.md)); MuJoCo and Isaac Lab RSL-RL runs and `measure.sh`'s footprint log to it.
   Policy videos are done (see [Policy videos](#policy-videos)). Still to do: skrl/rl_games runs (the wrapper only
   hooks RSL-RL).
-- P6.6: sim jobs in the GPU queue with these footprints (Isaac Lab ~3 GiB + 0.4–1.2 GiB GPU; Playground Go1
-  ~3 GiB + 2.5 GiB GPU at 8192 envs); DGXMM budget; Temporal train → eval → export → register → PR.
+- P6.6: the job queue is up ([sim-queue.md](sim-queue.md)): `simq submit` → wait for memory → train → evaluate →
+  register, one job at a time on dgx-2. Still to do: the `jobs.submit` MCP tool with approval, a DGXMM budget entry,
+  a PR with the result.
 - P6.3: put a robot in the Isaac Sim scene: our robot's
   USD once P6.1 has it. P6.12: Trivy-scan the images and block egress
   from job containers (Playground needs none at run time; Isaac Lab fetches task assets from NVIDIA's Omniverse content S3/CloudFront at run time).
