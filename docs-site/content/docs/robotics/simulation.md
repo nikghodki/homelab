@@ -1,10 +1,10 @@
 ---
-title: "Simulation (Isaac Lab and MuJoCo)"
-description: "On-demand simulation jobs on dgx-2: images, how to run them, measured throughput and memory, the memory caps, and MLflow logging."
+title: "Simulation (Isaac Lab, MuJoCo, Isaac Sim)"
+description: "On-demand simulation: training jobs on dgx-2, Isaac Sim RTX sensors and the livestreamed UI on dgx-1; images, how to run them, measured throughput and memory, MLflow logging."
 ---
 
-Isaac Lab 3.0 and MuJoCo Playground run as on-demand containers on **dgx-2 only** (dgx-1 serves models). Plan P6.2,
-P6.4; `hosts/stacks/sim/compose.yaml`; runbooks/simulation.md.
+Isaac Lab 3.0 and MuJoCo Playground run as on-demand training containers on **dgx-2**; Isaac Sim 6.2 runs on
+**dgx-1**. Plan P6.2–P6.4; `hosts/stacks/sim/compose.yaml`; runbooks/simulation.md.
 
 ## Jobs
 
@@ -20,6 +20,32 @@ Both services are in the compose profile `jobs`: they never start on their own (
 Both images live only in dgx-2's local Docker (MuJoCo isn't built in CI: about 12 GB of CUDA wheels). Compose builds
 only when a tag is missing: bump the tag when a Dockerfile changes.
 
+
+## Isaac Sim (dgx-1)
+
+Isaac Sim 6.2.0 from NGC (`nvcr.io/nvidia/isaac-sim:6.2.0`, pinned by digest) is the full simulator: RTX cameras
+(RGB, depth) and RTX LiDAR, which Isaac Lab's kit-less image can't render, plus the Kit UI. It runs on dgx-1 because
+dgx-1 has ~100 GiB free and dgx-2 ~27 GiB with DGXMM loaded. Its own stack, `hosts/stacks/isaacsim`, deployed by
+`playbooks/isaacsim.yml` to `/opt/homelab/isaacsim`. Starting Isaac Sim accepts NVIDIA's Isaac Sim license
+(`ACCEPT_EULA=Y`); usage data collection stays off (`PRIVACY_CONSENT` unset).
+
+| Service | What |
+|---|---|
+| `gate` | Always on. Caddy on `192.168.86.44:8211`: 403 without the front door's `X-Edge-Origin` token; `/sign_in*` (the WebRTC signaling WebSocket) to Kit on loopback, the rest to the viewer; 503 "Isaac Sim isn't running" when it's stopped |
+| `isaacsim` | On demand (profile `isaacsim`). The full Isaac Sim app streamed over WebRTC (host network). 3.5 GiB + 2.2 GB GPU idle |
+| `viewer` | On demand. NVIDIA's browser WebRTC client (from the image's `isaac-sim-web-viewer` skill), on `127.0.0.1:8210`, built for signaling through `wss://isaac.nghodki.ai` |
+| `smoke` | On demand. `robots/sim/isaacsim/sensor_smoke.py`, headless: one RTX camera frame (RGB + depth) and one RTX LiDAR scan of an asset-free scene, to volume `isaacsim_out`; exit 1 on a blank image, no points or an error. 26 s warm, ~3 min cold |
+| `init` | Hands the cache volumes to the image's user 1234 before the others start |
+
+**The UI: https://isaac.nghodki.ai.** Start Isaac Sim on dgx-1 with
+`sudo docker compose -f /opt/homelab/isaacsim/compose.yaml --profile isaacsim up -d viewer`, then open the URL in a
+Chromium browser on the home LAN and sign in (Pocket ID, admins). One tab at a time; stop it with
+`... stop viewer isaacsim`. The page and the signaling go through the front door; the video goes from the browser
+to dgx-1 over UDP (`47998`), so it works on the LAN, not over Tailscale. Kit binds its signaling port on every
+interface, so an nftables table (`isaacsim_signal_guard`) keeps it to loopback, which only the gate uses.
+
+**MuJoCo** has no web UI (its viewer is a desktop window); watch MuJoCo and Isaac Lab policies as the MLflow videos
+below.
 
 ## Policy videos
 
@@ -92,8 +118,7 @@ Test runs with measure.sh logging (2026-11-15, about 114 GiB available before ea
 - Isaac Lab 3.0 has no `--headless` flag (kit-less is headless unless `--viz`), and ships no wheeled-robot task; Anymal-D
   stands in until our own robot task (P6.1, P6.7).
 - XLA prints `xtile_compiler.cc` autotune errors on GB10; training continues.
-- Isaac Sim (P6.3): `nvcr.io/nvidia/isaac-sim:6.2.0` (arm64, 9.3 GB) and the full Isaac Lab image exist; DGX Spark is
-  the only supported aarch64 system. Not pulled or tested.
+- DGX Spark is the only aarch64 system Isaac Sim supports (no cuRobo/cuMotion).
 - Disk: 16.3 GB + 12.4 GB of images plus the BuildKit cache (`docker builder prune` frees it).
 - Playground 1.x (Nov 2026) is a rewrite without locomotion tasks, so 0.2.0 is pinned. warp-lang stays at 1.12.0
   (1.19 dropped an API MJX 3.6 imports).

@@ -1,0 +1,37 @@
+# Isaac Sim's way in from the front door (isaac.nghodki.ai; plan P6.3, runbooks/simulation.md). The front door signs
+# people in (edge-auth, decision 0011) and adds X-Edge-Origin; without it 403. Rendered 0600 for uid 65532 (the
+# container user): it holds the edge origin token. No access log here (it would record the token).
+#   /sign_in*  WebRTC signaling (a WebSocket) -> Kit on 127.0.0.1:49100 (nftables keeps everyone else off that port)
+#   the rest   NVIDIA's web viewer on 127.0.0.1:8210
+# The media (47998/udp) goes from the browser to dgx-1 directly, not through here.
+{
+	admin off
+	auto_https off
+	persist_config off
+	storage file_system /tmp/caddy
+}
+
+http://192.168.86.44:8211 {
+	@door header X-Edge-Origin "{{ console_secrets.edge_origin_token }}"
+	handle @door {
+		request_header -X-Edge-Origin
+		@signaling path /sign_in*
+		handle @signaling {
+			reverse_proxy 127.0.0.1:49100
+		}
+		handle {
+			reverse_proxy 127.0.0.1:8210 {
+				# Vite's preview server only answers for hosts it knows
+				header_up Host {upstream_hostport}
+			}
+		}
+	}
+	handle {
+		respond "Use https://isaac.nghodki.ai" 403
+	}
+	# Isaac Sim is on demand: say so instead of a bare 502.
+	handle_errors 502 503 504 {
+		header Content-Type "text/plain; charset=utf-8"
+		respond "Isaac Sim isn't running. Start it on dgx-1: sudo docker compose -f /opt/homelab/isaacsim/compose.yaml --profile isaacsim up -d viewer (runbooks/simulation.md)" 503
+	}
+}

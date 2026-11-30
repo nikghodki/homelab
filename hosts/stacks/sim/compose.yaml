@@ -2,7 +2,7 @@
 # every service is in the "jobs" profile, never restarts, and is started on demand with
 #   docker compose -f hosts/stacks/sim/compose.yaml --profile jobs run --rm <service> [args]
 # or through robots/sim/measure.sh, which also samples GPU and memory and stops a job that
-# eats into the Spark's service reserve.
+# eats into the Spark's service reserve. Isaac Sim is its own stack on dgx-1: hosts/stacks/isaacsim.
 #
 # Memory: GB10 memory is unified. mem_limit caps the container's CPU-side memory (cgroup); CUDA
 # allocations are not charged to the cgroup, so each framework is also capped on the GPU side

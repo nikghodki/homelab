@@ -1,0 +1,42 @@
+---
+# Only loopback (the gate) reaches Isaac Sim's WebRTC signaling on dgx-1 (runbooks/simulation.md, "Isaac Sim").
+# Loads its own nftables table; does not touch Isaac Sim.
+- name: Directory for the rule
+  ansible.builtin.file:
+    path: "{{ isaacsim_signal_guard_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Rule file
+  ansible.builtin.template:
+    src: isaacsim-signal-guard.nft.j2
+    dest: "{{ isaacsim_signal_guard_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Reload the Isaac Sim signaling guard
+
+- name: Unit
+  ansible.builtin.template:
+    src: isaacsim-signal-guard.service.j2
+    dest: /etc/systemd/system/isaacsim-signal-guard.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: isaacsim_signal_guard_unit
+  notify:
+    - Reload systemd
+    - Reload the Isaac Sim signaling guard
+
+- name: Flush handlers (systemd sees the unit, the rule is current)
+  ansible.builtin.meta: flush_handlers
+
+- name: Unit is enabled and started
+  ansible.builtin.systemd_service:
+    name: isaacsim-signal-guard.service
+    enabled: true
+    state: started
+  when: not (ansible_check_mode and isaacsim_signal_guard_unit is changed)
