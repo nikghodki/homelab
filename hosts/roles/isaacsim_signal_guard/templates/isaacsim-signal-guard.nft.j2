@@ -1,0 +1,12 @@
+#!/usr/sbin/nft -f
+# Managed by homelab Ansible (role isaacsim_signal_guard). runbooks/simulation.md, "Isaac Sim".
+# Its own table: nothing else (k3s, Docker, iptables-nft) touches it. Recreated on every load.
+table inet isaacsim_signal_guard
+delete table inet isaacsim_signal_guard
+table inet isaacsim_signal_guard {
+	chain input {
+		type filter hook input priority filter - 10; policy accept;
+		tcp dport {{ isaacsim_signal_guard_port }} iif "lo" accept
+		tcp dport {{ isaacsim_signal_guard_port }} counter drop comment "Isaac Sim signaling: the gate (loopback) only"
+	}
+}

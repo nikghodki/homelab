@@ -32,6 +32,7 @@ All in `cluster/platform/edge/caddy/Caddyfile`, on :80 and :443 (wildcard from t
 | `ntfy.nghodki.ai` | 192.168.86.49:8085 (Dell) | ntfy users | no | `flush_interval -1` so streams aren't buffered. The phone does **not** use this name |
 | `phoenix.nghodki.ai` | 192.168.86.36:6006 | Pocket ID (Phoenix OAuth) | no | |
 | `mlflow.nghodki.ai` | ml stack Caddy gate, 192.168.86.36:4181 → MLflow | `signed_in` (edge-auth, admins) | yes | |
+| `isaac.nghodki.ai` | isaacsim stack gate, 192.168.86.44:8211 → Kit signaling (WebSocket) and NVIDIA's web viewer | `signed_in` (edge-auth, admins) | yes | Isaac Sim is on demand (503 when stopped); the WebRTC video goes to dgx-1 directly over UDP, so LAN only |
 | `temporal.nghodki.ai` | Temporal UI, 192.168.86.36:8233 | Pocket ID (Temporal UI OIDC) | yes | |
 | `argocd.nghodki.ai` | `argocd/argocd-server-host`, fixed ClusterIP 10.43.0.100:80 | Pocket ID (Argo CD OIDC) | yes | Argo CD runs in insecure mode; TLS ends here |
 | `litellm-admin.nghodki.ai` | LiteLLM, 10.43.0.150:4000; fallback the stopped Docker copy 10.100.136.1:4000 (until 2026-11-23) | `session_check` (edge-auth, admins), then the LiteLLM UI login | yes | Host header rewritten to the upstream |

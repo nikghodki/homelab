@@ -5,6 +5,12 @@
 // Replace the scaffold signalingServer literal with JSON-serialized bind values.
 // Reads ISAACSIM_HOST / ISAACSIM_SIGNAL_PORT / ISAACSIM_STREAM_PORT from the
 // environment so Docker ARG values are data, not shell/sed program text.
+//
+// homelab change (hosts/stacks/isaacsim, runbooks/simulation.md): the browser can
+// reach signaling somewhere else than the media, e.g. through an HTTPS reverse
+// proxy. ISAACSIM_SIGNAL_SERVER / ISAACSIM_SIGNAL_PUBLIC_PORT (default: the host
+// and signal port above) are what the browser connects to for signaling; port
+// 443 makes the library use wss://.
 
 import fs from "fs";
 
@@ -12,6 +18,8 @@ const path = process.argv[2];
 const host = process.env.ISAACSIM_HOST || "";
 const signalPort = process.env.ISAACSIM_SIGNAL_PORT || "";
 const streamPort = process.env.ISAACSIM_STREAM_PORT || "";
+const signalServer = process.env.ISAACSIM_SIGNAL_SERVER || host;
+const signalPublicPort = process.env.ISAACSIM_SIGNAL_PUBLIC_PORT || signalPort;
 
 const unsafe = /[\s"'\\;`$|&<>(){}\[\]#\n\r]/;
 const hostnameRe =
@@ -54,7 +62,11 @@ if (!isValidHost(host)) {
   console.error("FAIL: ISAACSIM_HOST is not a bindable IPv4 or DNS name");
   process.exit(2);
 }
-if (!isValidPort(signalPort) || !isValidPort(streamPort)) {
+if (!isValidHost(signalServer)) {
+  console.error("FAIL: ISAACSIM_SIGNAL_SERVER is not an IPv4 or DNS name");
+  process.exit(2);
+}
+if (!isValidPort(signalPort) || !isValidPort(streamPort) || !isValidPort(signalPublicPort)) {
   console.error("FAIL: ISAACSIM_SIGNAL_PORT / ISAACSIM_STREAM_PORT invalid");
   process.exit(2);
 }
@@ -67,11 +79,12 @@ if (!text.includes(needle)) {
 }
 
 const hostLit = JSON.stringify(host);
+const secure = Number(signalPublicPort) === 443;
 const replacement =
-  `signalingServer: ${hostLit},\n` +
-  `    signalingPort: ${Number(signalPort)},\n` +
+  `signalingServer: ${JSON.stringify(signalServer)},\n` +
+  `    signalingPort: ${Number(signalPublicPort)},\n` +
   `    mediaServer: ${hostLit},\n` +
   `    mediaPort: ${Number(streamPort)},\n` +
-  `    forceWSS: false,`;
+  `    forceWSS: ${secure},`;
 
 fs.writeFileSync(path, text.replace(needle, replacement));

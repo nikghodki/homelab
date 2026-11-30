@@ -54,6 +54,10 @@ endpoints:
   - {name: mlflow.nghodki.ai, group: ml, url: "https://192.168.86.11/", headers: {Host: mlflow.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 1m, conditions: ["[STATUS] == 302"], alerts: [{type: ntfy}]}
   - {name: MLflow gate refuses direct access, group: ml, url: "http://192.168.86.36:4181/", interval: 5m, conditions: ["[STATUS] == 403"], alerts: [{type: ntfy}]}
   - {name: MLflow job API, group: ml, url: "http://192.168.86.36:5000/health", interval: 1m, conditions: ["[STATUS] == 200", "[BODY] == OK"], alerts: [{type: ntfy}]}
+  # Isaac Sim's gate on dgx-1 (runbooks/simulation.md): always up, Isaac Sim itself is on demand, so only the door and
+  # the gate are watched.
+  - {name: isaac.nghodki.ai, group: sim, url: "https://192.168.86.11/", headers: {Host: isaac.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 5m, conditions: ["[STATUS] == 302"], alerts: [{type: ntfy}]}
+  - {name: Isaac Sim gate refuses direct access, group: sim, url: "http://192.168.86.44:8211/", interval: 5m, conditions: ["[STATUS] == 403"], alerts: [{type: ntfy}]}
   - {name: NATS (TLS), group: bus, url: "tcp://192.168.86.44:4222", interval: 1m, conditions: ["[CONNECTED] == true"], alerts: [{type: ntfy}]}
   - {name: NATS MQTT (picoclaw), group: bus, url: "tcp://192.168.86.44:8883", interval: 1m, conditions: ["[CONNECTED] == true"], alerts: [{type: ntfy}]}
   - {name: Fleet MQTT (Edge Connector), group: defenseclaw, url: "tcp://192.168.86.44:8884", interval: 1m, conditions: ["[CONNECTED] == true"], alerts: [{type: ntfy}]}

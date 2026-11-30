@@ -1,0 +1,138 @@
+# Isaac Sim 6.2 on dgx-1 (plan P6.3; runbooks/simulation.md "Isaac Sim"), deployed by playbooks/isaacsim.yml to
+# /opt/homelab/isaacsim. Only the gate runs all the time; the rest is the "isaacsim" profile, started on demand:
+#   sudo docker compose -f /opt/homelab/isaacsim/compose.yaml --profile isaacsim up -d viewer     # the UI, isaac.nghodki.ai
+#   sudo docker compose -f /opt/homelab/isaacsim/compose.yaml --profile isaacsim run --rm smoke   # headless camera/LiDAR check
+#   sudo docker compose -f /opt/homelab/isaacsim/compose.yaml --profile isaacsim stop viewer isaacsim  # stop Isaac Sim (the gate stays up)
+# dgx-1, not dgx-2: ~100 GiB free here, ~27 GiB there with DGXMM's engine loaded.
+name: isaacsim
+
+# Isaac Sim 6.2.0 from NGC, as published (multi-arch). Starting it accepts the NVIDIA Isaac Sim license (ACCEPT_EULA).
+# Runs as the image's user 1234. PRIVACY_CONSENT is unset, which opts out of NVIDIA's usage data collection. The cache
+# volumes keep compiled RTX shaders: the first start spends ~150 s on them.
+x-isaacsim: &isaacsim
+  image: nvcr.io/nvidia/isaac-sim:6.2.0@sha256:a025b65a7442d56806a1cc3f5eed081caf736c24b72d62dccf68ef66945d8690
+  profiles: [isaacsim]
+  restart: "no"
+  user: "1234:1234"
+  mem_limit: 48g
+  memswap_limit: 48g
+  shm_size: 4g
+  security_opt: ["no-new-privileges:true"]
+  environment:
+    ACCEPT_EULA: "Y"
+    NVIDIA_DRIVER_CAPABILITIES: all
+  depends_on:
+    init:
+      condition: service_completed_successfully
+  deploy:
+    resources:
+      reservations:
+        devices: [{driver: nvidia, count: all, capabilities: [gpu]}]
+
+x-isaacsim-volumes:
+  - &cache-main cache-main:/isaac-sim/.cache
+  - &cache-compute cache-compute:/isaac-sim/.nv/ComputeCache
+  - &cache-kit cache-kit:/isaac-sim/kit/cache
+  - &logs logs:/isaac-sim/.nvidia-omniverse/logs
+
+services:
+  # The front door's way in (gate/Caddyfile.j2): checks the edge origin token, then /sign_in* -> Kit's signaling on
+  # 127.0.0.1:49100 and the rest -> the viewer on 127.0.0.1:8210. Host network to reach those loopback ports.
+  gate:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: host   # listens on 192.168.86.44:8211 only (LAN; refuses requests without the token)
+    environment:
+      XDG_CONFIG_HOME: /tmp/caddy
+      XDG_DATA_HOME: /tmp/caddy
+    volumes:
+      - ./gate/Caddyfile:/etc/caddy/Caddyfile:ro
+    mem_limit: 128m
+
+  # None of the cache paths exist in the image, so new volumes are root's: hand them to the image's user first.
+  init:
+    image: nvcr.io/nvidia/isaac-sim:6.2.0@sha256:a025b65a7442d56806a1cc3f5eed081caf736c24b72d62dccf68ef66945d8690
+    profiles: [isaacsim]
+    restart: "no"
+    user: "0:0"
+    network_mode: none
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    entrypoint: ["chown", "1234:1234", "/v/main", "/v/compute", "/v/kit", "/v/logs", "/v/out"]
+    volumes:
+      - cache-main:/v/main
+      - cache-compute:/v/compute
+      - cache-kit:/v/kit
+      - logs:/v/logs
+      - out:/v/out
+
+  # Headless check (robots/sim/isaacsim/sensor_smoke.py, copied in by the playbook): one RTX camera frame (RGB + depth)
+  # and one RTX LiDAR scan of an asset-free scene, to the `out` volume; exit 1 on a blank image, no points or an error.
+  smoke:
+    <<: *isaacsim
+    network_mode: bridge
+    entrypoint: ["/isaac-sim/python.sh", "/opt/homelab/sensor_smoke.py"]
+    volumes:
+      - *cache-main
+      - *cache-compute
+      - *cache-kit
+      - *logs
+      - out:/out
+      - ./smoke/sensor_smoke.py:/opt/homelab/sensor_smoke.py:ro
+
+  # The full Isaac Sim app (UI, RTX viewport) streamed over WebRTC, on the host network (WebRTC needs the real
+  # address). Kit binds signaling (49100/tcp) on every interface; the isaacsim_signal_guard nftables table drops it for
+  # everyone but loopback (the gate). Media (47998/udp) goes to the browser directly; ISAACSIM_HOST is the address
+  # offered for it. One viewer at a time.
+  isaacsim:
+    <<: *isaacsim
+    network_mode: host
+    environment:
+      ACCEPT_EULA: "Y"
+      NVIDIA_DRIVER_CAPABILITIES: all
+      ISAACSIM_HOST: 192.168.86.44
+    volumes:
+      - *cache-main
+      - *cache-compute
+      - *cache-kit
+      - *logs
+    healthcheck:
+      # Ready once the signaling server listens (Kit starts it after the renderer is up).
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/49100"]
+      interval: 15s
+      timeout: 5s
+      start_period: 300s
+      retries: 3
+
+  # NVIDIA's WebRTC browser client (viewer/, from the Isaac Sim image's isaac-sim-web-viewer skill), on loopback for the
+  # gate. Built for signaling through the front door (wss://isaac.nghodki.ai:443) and media to dgx-1's LAN address.
+  viewer:
+    profiles: [isaacsim]
+    image: homelab/isaacsim-web-viewer:6.2.0-webrtc2.1.5-door
+    build:
+      context: ./viewer
+      network: host
+      args:
+        ISAACSIM_HOST: 192.168.86.44
+        ISAACSIM_SIGNAL_SERVER: isaac.nghodki.ai
+        ISAACSIM_SIGNAL_PUBLIC_PORT: "443"
+    restart: "no"
+    network_mode: host
+    user: "1234:1234"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    command: ["./node_modules/.bin/vite", "preview", "--host", "127.0.0.1", "--port", "8210"]
+    depends_on:
+      isaacsim:
+        condition: service_healthy
+
+volumes:
+  cache-main:
+  cache-compute:
+  cache-kit:
+  logs:
+  out:

@@ -9,7 +9,7 @@ Builds a small scene without downloading any assets (dome light, ground, three c
 
 Exit code 0 only when the camera frame is not blank, the depth has finite values and the LiDAR returned points, so a
 broken driver, EGL or RTX setup fails the check instead of writing black images. Run with the image's python.sh:
-  docker compose -f hosts/stacks/sim/compose.yaml --profile isaacsim run --rm isaacsim-smoke
+  sudo docker compose -f /opt/homelab/isaacsim/compose.yaml --profile isaacsim run --rm smoke
 """
 
 import json

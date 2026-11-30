@@ -1,3 +1,8 @@
+# NVIDIA's Isaac Sim web viewer, from the Isaac Sim 6.2.0 image's
+# /isaac-sim/skills/isaac-sim-web-viewer/docker/web-viewer (Apache-2.0). homelab changes: the
+# ISAACSIM_SIGNAL_SERVER / ISAACSIM_SIGNAL_PUBLIC_PORT args (signaling through the front door) and
+# the relaxed forceWSS check below. hosts/stacks/isaacsim, runbooks/simulation.md.
+#
 # Build stage
 # Keep this file aligned with Isaac Sim tools/docker/web-viewer/Dockerfile.
 # FROM lines must stay on nvcr.io. Do not add apt/pip/npm packages, Docker Hub
@@ -25,14 +30,18 @@ COPY patch-stream-config.mjs /tmp/patch-stream-config.mjs
 ARG ISAACSIM_HOST=127.0.0.1
 ARG ISAACSIM_SIGNAL_PORT=49100
 ARG ISAACSIM_STREAM_PORT=47998
+ARG ISAACSIM_SIGNAL_SERVER=
+ARG ISAACSIM_SIGNAL_PUBLIC_PORT=
 ENV ISAACSIM_HOST=${ISAACSIM_HOST} \
     ISAACSIM_SIGNAL_PORT=${ISAACSIM_SIGNAL_PORT} \
-    ISAACSIM_STREAM_PORT=${ISAACSIM_STREAM_PORT}
+    ISAACSIM_STREAM_PORT=${ISAACSIM_STREAM_PORT} \
+    ISAACSIM_SIGNAL_SERVER=${ISAACSIM_SIGNAL_SERVER} \
+    ISAACSIM_SIGNAL_PUBLIC_PORT=${ISAACSIM_SIGNAL_PUBLIC_PORT}
 
 RUN node /tmp/patch-stream-config.mjs src/main.tsx \
     && grep -q "signalingPort:" src/main.tsx \
     && grep -q "mediaPort:" src/main.tsx \
-    && grep -q "forceWSS: false" src/main.tsx
+    && grep -qE "forceWSS: (false|true)" src/main.tsx
 
 # Patch: preserve browser shortcuts (DevTools, refresh) from being swallowed by the stream.
 # F11: fullscreen toggle via Fullscreen API. On Mac, Fn+F11 sends F11; we also check e.code.

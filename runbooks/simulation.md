@@ -98,46 +98,48 @@ the Kit UI. Isaac Lab's kit-less image (above) cannot render those sensors. It r
 [NVIDIA Isaac Sim license](https://www.nvidia.com/en-us/agreements/enterprise-software/isaac-sim-additional-software-and-materials-license/)
 (`ACCEPT_EULA=Y` in compose). `PRIVACY_CONSENT` is unset, so NVIDIA's usage data collection stays off.
 
-The services are in the compose file's `isaacsim` profile. Copy the folders to dgx-1's checkout as for dgx-2, then:
+It is its own stack, `hosts/stacks/isaacsim`, deployed to `/opt/homelab/isaacsim` on dgx-1 by
+`playbooks/isaacsim.yml` (from `hosts/`: `ansible-playbook playbooks/isaacsim.yml --check --diff`, then without
+`--check`). The playbook starts only the gate; Isaac Sim is the compose profile `isaacsim`, started on demand:
 
 ```bash
-C="docker compose -f hosts/stacks/sim/compose.yaml --profile isaacsim"
-$C run --rm isaacsim-smoke        # headless RTX camera + LiDAR check, exit 0 = ok (~25 s; first run ~3 min)
-$C up -d isaacsim-viewer          # Isaac Sim with the WebRTC livestream, and the browser viewer
-$C down                           # stop both (frees ~4 GiB + ~2 GB GPU)
+C="sudo docker compose -f /opt/homelab/isaacsim/compose.yaml --profile isaacsim"
+$C run --rm smoke        # headless RTX camera + LiDAR check, exit 0 = ok (~25 s; first run ~3 min)
+$C up -d viewer          # Isaac Sim with the WebRTC livestream, and the browser viewer (builds it the first time)
+$C stop viewer isaacsim  # stop Isaac Sim (frees ~4 GiB + ~2 GB GPU); the gate stays up
 ```
 
-- `isaacsim-init` (run automatically) gives the cache volumes to the image's user 1234: none of those paths exist in the
+- `init` (run automatically) gives the cache volumes to the image's user 1234: none of those paths exist in the
   image, so new volumes would be root's. The volumes keep compiled RTX shaders; the first start spends ~150 s on them.
-- `isaacsim-smoke` (`robots/sim/isaacsim/sensor_smoke.py`) builds a scene without downloading assets (dome light,
-  ground, three cubes), renders one 640×480 RGB + depth frame with an RTX camera and one scan with the
-  `Example_Rotary` RTX LiDAR, and writes `camera_rgb.png`, `camera_depth.npy`, `lidar_points.npy` and `summary.json`
-  to the `sim_isaacsim-out` volume. It fails (exit 1) on a blank image, no depth, no LiDAR points or a Python error
-  (Kit itself exits 0 after an uncaught exception, so the script exits explicitly).
+- `smoke` (`robots/sim/isaacsim/sensor_smoke.py`, copied into the stack by the playbook) builds a scene without
+  downloading assets (dome light, ground, three cubes), renders one 640×480 RGB + depth frame with an RTX camera and
+  one scan with the `Example_Rotary` RTX LiDAR, and writes `camera_rgb.png`, `camera_depth.npy`, `lidar_points.npy` and
+  `summary.json` to the `isaacsim_out` volume. It fails (exit 1) on a blank image, no depth, no LiDAR points or a
+  Python error (Kit itself exits 0 after an uncaught exception, so the script exits explicitly).
 
-### Watching Isaac Sim live (the UI)
+### Watching Isaac Sim live (the UI): https://isaac.nghodki.ai
 
 `isaacsim` runs the full Isaac Sim app (`runheadless.sh`, the "Isaac Sim Full Streaming" experience: stage, viewport,
-property panels, play/stop) and streams it over WebRTC. `isaacsim-viewer` is NVIDIA's browser client (vendored in
-`robots/sim/isaacsim/web-viewer` from the image's `isaac-sim-web-viewer` skill), so no desktop app is needed:
+property panels, play/stop) and streams it over WebRTC. `viewer` is NVIDIA's browser client (`hosts/stacks/isaacsim/viewer`,
+from the image's `isaac-sim-web-viewer` skill), so no desktop app is needed.
 
-1. `$C up -d isaacsim-viewer` on dgx-1; `isaacsim` turns healthy when its signaling port listens (~35 s with a warm
-   cache).
-2. From a device on the home LAN, open **http://192.168.86.44:8210** in Chrome, Edge or another Chromium browser.
-   Only one tab can be connected at a time.
-3. Stop with `$C down` when done: Isaac Sim keeps the GPU busy while it runs.
+1. On dgx-1: `$C up -d viewer`. `isaacsim` turns healthy when its signaling port listens (~35 s with a warm cache).
+2. On a device on the home LAN, open **https://isaac.nghodki.ai** in Chrome, Edge or another Chromium browser and
+   sign in (Pocket ID, `admins`). One tab at a time. With Isaac Sim stopped the page says so (503).
+3. Stop it when done (`$C stop viewer isaacsim`): Isaac Sim keeps the GPU busy while it runs.
 
-| Port (dgx-1, host network) | What |
+How the pieces connect:
+
+| Hop | Path |
 |---|---|
-| 8210/tcp | the viewer page, bound to `ISAACSIM_HOST` only |
-| 49100/tcp | WebRTC signaling (Kit binds all interfaces) |
-| 47998/udp | WebRTC media |
+| page and signaling | browser → front door (`isaac.nghodki.ai`, `signed_in`, adds `X-Edge-Origin`) → the stack's **gate** (Caddy, `192.168.86.44:8211`, 403 without the token) → `/sign_in*` (a WebSocket) to Kit on `127.0.0.1:49100`, the rest to the viewer on `127.0.0.1:8210` |
+| video, audio, input | browser ↔ dgx-1 `192.168.86.44:47998/udp` directly (WebRTC; Caddy can't carry it) |
 
-There is no authentication or TLS on any of these, which is why the stream is LAN-only and on demand rather than a
-`*.nghodki.ai` site: the front door is HTTPS, a page served from it cannot open the viewer's plain `ws://` signaling
-(mixed content), and the media is UDP, which Caddy cannot proxy. `ISAACSIM_HOST` (default `192.168.86.44`) is the
-address the browser uses for signaling and media and is compiled into the viewer; for a tailnet client set it to
-dgx-1's Tailscale address and rebuild (`ISAACSIM_HOST=100.65.137.82 $C up -d --build isaacsim-viewer`).
+The viewer is built with signaling at `wss://isaac.nghodki.ai:443` and media at `192.168.86.44` (build args in the
+compose file; two small homelab changes to NVIDIA's patch script, marked in it). Kit binds signaling on every
+interface and has no setting for the address, so the `isaacsim_signal_guard` nftables table (role of the same name, in
+the playbook) drops 49100/tcp for everything but loopback. The media port stays open: a browser gets there only after
+signaling. Because the media goes to the LAN address, the stream works from the LAN, not over Tailscale.
 
 MuJoCo has no web UI of its own: its interactive viewer (`python -m mujoco.viewer`) is a desktop GLFW window. The
 homelab way to see MuJoCo (and Isaac Lab) policies is the [policy videos](#policy-videos) in MLflow.
@@ -146,10 +148,9 @@ Checked 2026-11-29 on dgx-1:
 
 - Smoke: RGB 640×480 (mean 133, std 39), depth 12.4–58.7 m, LiDAR 286 125 points; 180 s on a cold cache, 26 s warm;
   exit 1 when it times out.
-- Livestream: healthy in 36 s, 3.5 GiB memory + 2.2 GB GPU idle, MemAvailable stayed at ~102 GiB. Signaling
-  upgrades to a WebSocket. A headless Playwright Chromium on dgx-1 started a session: ICE connected and ~100 KB/s of
-  video arrived. It decoded no frames because Playwright's Chromium has no H.264 decoder. Viewing in desktop Chrome
-  is still to be checked.
+- Livestream: healthy in 36 s, 3.5 GiB memory + 2.2 GB GPU idle, MemAvailable stayed at ~102 GiB. A headless
+  Playwright Chromium on dgx-1 started a session (ICE connected, ~100 KB/s of video arriving) but decoded no frames:
+  Playwright's Chromium has no H.264 decoder. Desktop Chrome is the real check.
 
 ## Memory budget
 
@@ -195,6 +196,6 @@ After these tests the root disk was 15% used. dgx-1: Isaac Sim 17.1 GB + the vie
   hooks RSL-RL).
 - P6.6: sim jobs in the GPU queue with these footprints (Isaac Lab ~3 GiB + 0.4–1.2 GiB GPU; Playground Go1
   ~3 GiB + 2.5 GiB GPU at 8192 envs); DGXMM budget; Temporal train → eval → export → register → PR.
-- P6.3: view the livestream from desktop Chrome on the LAN. Next, put a robot in the Isaac Sim scene: our robot's
+- P6.3: put a robot in the Isaac Sim scene: our robot's
   USD once P6.1 has it. P6.12: Trivy-scan the images and block egress
   from job containers (Playground needs none at run time; Isaac Lab fetches task assets from NVIDIA's Omniverse content S3/CloudFront at run time).

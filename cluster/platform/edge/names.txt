@@ -32,6 +32,7 @@ auth               edge
 phoenix            edge
 temporal           edge
 mlflow             edge
+isaac              edge
 argocd             edge
 ops-agent          edge
 

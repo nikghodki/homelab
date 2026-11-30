@@ -133,7 +133,7 @@ The docs site's Status page (`docs-site/content/docs/decisions/status.md`) mirro
 | ID | Status | Notes |
 |---|---|---|
 | P6.2 | ✅ | Isaac Lab 3.0.0 headless on dgx-2 (#48) |
-| P6.3 | 🔄 | Isaac Sim 6.2.0 on dgx-1: headless RTX camera + LiDAR check passes; WebRTC livestream + browser viewer up (LAN). Left: view in desktop Chrome, our robot in the scene |
+| P6.3 | 🔄 | Isaac Sim 6.2.0 on dgx-1: headless RTX camera + LiDAR check passes; WebRTC livestream at https://isaac.nghodki.ai (sign-in, LAN). Left: our robot in the scene |
 | P6.4 | ✅ | MuJoCo Playground 0.2.0 on dgx-2 (#48) |
 | P6.5 | ✅ | MLflow on dgx-2 behind sign-in (#52, #95); Isaac Lab and MuJoCo runs log to it (#66), with policy videos (`video/*.mp4`, EGL on the GB10) |
 | P6.1, P6.6–P6.12 | ⬜ | |

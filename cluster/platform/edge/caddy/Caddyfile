@@ -266,6 +266,14 @@
 		import signed_in 192.168.86.36:4181 admins
 	}
 
+	# Isaac Sim's livestreamed UI (dgx-1 isaacsim stack, on demand; runbooks/simulation.md): its gate on :8211, which
+	# passes the WebRTC signaling WebSocket (/sign_in) to Kit and the rest to NVIDIA's web viewer. The video itself
+	# goes from the browser to dgx-1 over UDP, not through here, so the stream works on the LAN only.
+	@isaac host isaac.nghodki.ai
+	handle @isaac {
+		import signed_in 192.168.86.44:8211 admins
+	}
+
 	# Temporal Web UI (dgx-2 jobs stack), Pocket ID sign-in. Its session cookies are Secure, so http is redirected.
 	@temporal host temporal.nghodki.ai
 	handle @temporal {

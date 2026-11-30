@@ -1,0 +1,7 @@
+---
+# Isaac Sim's WebRTC signaling (Kit, 49100/tcp on dgx-1; runbooks/simulation.md, "Isaac Sim"). Kit binds every
+# interface and has no setting for the address, so dgx-1 drops the port for everyone but loopback: the stack's gate
+# (host network, 127.0.0.1) is the only way in, behind the front door's sign-in. The media port (47998/udp) stays
+# open: a browser gets there only after signaling.
+isaacsim_signal_guard_port: 49100
+isaacsim_signal_guard_file: /etc/homelab/isaacsim-signal-guard.nft
