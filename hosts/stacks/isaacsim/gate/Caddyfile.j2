@@ -11,7 +11,10 @@
 	storage file_system /tmp/caddy
 }
 
-http://192.168.86.44:8211 {
+# Any Host on :8211 (the front door sends Host isaac.nghodki.ai; a site address with the IP would match only Host
+# 192.168.86.44 and answer everything else with an empty 200), listening on the LAN address only.
+http://:8211 {
+	bind 192.168.86.44
 	@door header X-Edge-Origin "{{ console_secrets.edge_origin_token }}"
 	handle @door {
 		request_header -X-Edge-Origin
