@@ -8,7 +8,7 @@ from datetime import timedelta
 
 from temporalio.worker import Worker
 
-from simq.activities import evaluate, register, train
+from simq.activities import evaluate, export, register, train
 from simq.config import TASK_QUEUE, connect
 from simq.workflows import SimJob
 
@@ -16,7 +16,7 @@ from simq.workflows import SimJob
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     client = await connect()
-    worker = Worker(client, task_queue=TASK_QUEUE, workflows=[SimJob], activities=[train, evaluate, register],
+    worker = Worker(client, task_queue=TASK_QUEUE, workflows=[SimJob], activities=[train, evaluate, register, export],
                     max_concurrent_activities=1, graceful_shutdown_timeout=timedelta(seconds=5))
     # systemd stop: shut down, which cancels a running train activity, which stops its container (docker stop).
     loop = asyncio.get_running_loop()

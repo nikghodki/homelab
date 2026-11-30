@@ -1,0 +1,14 @@
+# Policy shadow runners on the Jetson (plan P6.8; runbooks/sim2real.md): fetch each export from MLflow, build its
+# TensorRT engine, require the output equivalence check, run it in ROS 2 in shadow mode. Needs the Zenoh router
+# (playbooks/robot.yml) and the CDI spec (playbooks/gpu.yml). Always --check --diff first.
+- name: Policy runners
+  hosts: jetson
+  become: true
+  pre_tasks:
+    - name: Load the MLflow API password from SOPS
+      community.sops.load_vars:
+        file: "{{ playbook_dir }}/../../secrets/ml.enc.yaml"
+        name: ml_secrets
+      no_log: true
+  roles:
+    - role: policy_runner

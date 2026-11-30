@@ -1,6 +1,6 @@
 """simq: submit, list, show and cancel sim jobs (runbooks/sim-queue.md).
 
-  simq submit mujoco [--needs-gib 6] [--min-reward 10] [--register go1-joystick] [--wait] -- --env Go1JoystickFlatTerrain
+  simq submit mujoco [--needs-gib 6] [--min-reward 10] [--register go1-joystick] [--export] [--wait] -- <service args>
   simq list
   simq show <workflow id>
   simq cancel <workflow id>
@@ -32,6 +32,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     s.add_argument("--min-reward", type=float, help="evaluation gate on the service's reward metric")
     s.add_argument("--register", dest="register_as", help="MLflow registered model name, if the gate passes")
     s.add_argument("--max-hours", type=float, default=6.0)
+    s.add_argument("--export", action="store_true", help="ONNX export for the Jetson after registering (playground1)")
     s.add_argument("--wait", action="store_true", help="wait for the result")
     sub.add_parser("list", help="recent jobs")
     for name in ("show", "cancel"):
@@ -46,7 +47,7 @@ async def run(a: argparse.Namespace) -> int:
     client = await connect()
     if a.cmd == "submit":
         spec = JobSpec(service=a.service, args=a.args, needs_gib=a.needs_gib, min_reward=a.min_reward,
-                       register_as=a.register_as, max_hours=a.max_hours)
+                       register_as=a.register_as, max_hours=a.max_hours, export=a.export)
         wid = f"sim-{a.service}-{time.strftime('%Y%m%d-%H%M%S')}"
         h = await client.start_workflow(SimJob.run, spec, id=wid, task_queue=TASK_QUEUE)
         print(wid)

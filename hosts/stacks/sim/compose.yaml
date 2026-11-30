@@ -86,6 +86,22 @@ services:
       - playground1-warp:/tmp/wp_kernel_cache
     command: ["--env", "SO101PickCube"]
 
+  # Export a registered Playground 1.x policy to ONNX with reference inputs/outputs (plan P6.8; runbooks/sim2real.md):
+  #   ... run --rm policy-export --model so101-pick-cube --version 1
+  # The files go to the model version's run as export/<model>-v<version>/ (written in the container's /tmp first).
+  policy-export:
+    <<: *job
+    image: homelab/mujoco-playground:1.1.0-torch2.11.0-mlflow3.18.0
+    env_file:
+      - path: /etc/homelab/mlflow-client.env
+        required: true
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics
+    volumes:
+      - playground1-warp:/tmp/wp_kernel_cache
+      - ../../../robots/sim/export/export_policy.py:/opt/homelab/export_policy.py:ro
+    entrypoint: ["python", "/opt/homelab/export_policy.py"]
+
 volumes:
   isaaclab-logs:
   mujoco-cache:

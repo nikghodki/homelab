@@ -1,0 +1,72 @@
+---
+- name: "Fetch the export from MLflow (on the controller; checks the ONNX sha256): {{ policy.name }}"
+  ansible.builtin.command:
+    cmd: >-
+      python3 {{ policy_runner_repo }}/robots/policy_runner/fetch_export.py {{ policy.name }} {{ policy.version }}
+      /tmp/policy-runner-fetch/{{ policy.name }}-v{{ policy.version }}
+  environment:
+    MLFLOW_TRACKING_URI: "{{ policy_runner_mlflow }}"
+    MLFLOW_TRACKING_USERNAME: sim
+    MLFLOW_TRACKING_PASSWORD: "{{ ml_secrets.mlflow_api_password }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  check_mode: false   # read-only, and the next tasks need the files to show their diff
+
+- name: "Export files on the Jetson: {{ policy.name }}"
+  ansible.builtin.copy:
+    src: "/tmp/policy-runner-fetch/{{ policy.name }}-v{{ policy.version }}/{{ item }}"
+    dest: "{{ policy_runner_root }}/policies/{{ policy.name }}-v{{ policy.version }}/"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [manifest.json, policy.onnx, reference.npz]
+  register: policy_runner_files
+
+- name: "Is there an engine and a passed equivalence check: {{ policy.name }}"
+  ansible.builtin.stat:
+    path: "{{ policy_runner_root }}/policies/{{ policy.name }}-v{{ policy.version }}/equivalence.json"
+  register: policy_runner_eq
+
+# Engines are specific to the GPU and the TensorRT version, so they are built here. FP32 without TF32: the check
+# below compares against PyTorch's FP32 actions.
+- name: "TensorRT engine and output equivalence (must pass): {{ policy.name }}"
+  ansible.builtin.shell:
+    cmd: |
+      set -euo pipefail
+      d={{ policy_runner_root }}/policies/{{ policy.name }}-v{{ policy.version }}
+      rm -f "$d/policy.plan" "$d/equivalence.json"
+      /usr/src/tensorrt/bin/trtexec --onnx="$d/policy.onnx" --saveEngine="$d/policy.plan" --noTF32 > "$d/trtexec.log" 2>&1
+      PYTHONPATH={{ policy_runner_root }}/build/policy_runner LD_LIBRARY_PATH={{ policy_runner_cudart_dir }} \
+        python3 -m policy_runner.equivalence "$d"
+    executable: /bin/bash
+  register: policy_runner_check
+  changed_when: true
+  when: policy_runner_files is changed or not policy_runner_eq.stat.exists
+  notify: Restart the policy runners
+
+- name: "Runner config: {{ policy.name }}"
+  ansible.builtin.template:
+    src: runner.yaml.j2
+    dest: "{{ policy_runner_root }}/config/{{ policy.name }}.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the policy runners
+
+- name: "Unit: {{ policy.name }}"
+  ansible.builtin.template:
+    src: policy-runner.service.j2
+    dest: "/etc/systemd/system/policy-runner-{{ policy.name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the policy runners
+
+- name: "Runner is enabled and running: {{ policy.name }}"
+  ansible.builtin.systemd_service:
+    name: "policy-runner-{{ policy.name }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode

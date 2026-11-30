@@ -134,6 +134,21 @@ async def evaluate(spec: JobSpec, run_id: str) -> EvalResult:
     return result
 
 
+@activity.defn(name="export")
+async def export(spec: JobSpec, version: str) -> None:
+    """ONNX export of the new model version (robots/sim/export, compose service policy-export)."""
+    s = settings()
+    compose = os.path.join(s.sim_repo, "hosts", "stacks", "sim", "compose.yaml")
+    proc = await asyncio.create_subprocess_exec(
+        "docker", "compose", "-f", compose, "--profile", "jobs", "run", "--rm", "policy-export",
+        "--model", spec.register_as, "--version", str(version),
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    out = (await proc.communicate())[0].decode(errors="replace")
+    if proc.returncode != 0:
+        raise ApplicationError(f"export exited {proc.returncode}: {out.strip()[-500:]}")
+    activity.logger.info("%s", next((l for l in out.splitlines() if l.startswith("export: ")), "export done"))
+
+
 @activity.defn(name="register")
 async def register(spec: JobSpec, run_id: str) -> str:
     """Register the run's policy/checkpoint artifact as a new version of spec.register_as; returns the version."""

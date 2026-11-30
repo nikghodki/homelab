@@ -57,6 +57,15 @@ covers dgx-2's 18 GiB reserve plus the job's footprint, runs it through `measure
 checks the run's reward metric against the gate, and registers the policy/checkpoint as a new MLflow model version.
 `simq list`, `show`, `cancel` (stops the container). A 3 M-step Go1 run went through end to end in 108 s.
 
+## Sim to real (shadow mode)
+
+A registered Playground 1.x policy goes to the Jetson (P6.8; runbooks/sim2real.md): `simq submit ... --export` (or the
+`policy-export` service) writes an ONNX file with 512 reference inputs/outputs to the MLflow run; `playbooks/policy-runner.yml`
+fetches it (sha256 checked), builds an FP32 TensorRT engine on the Jetson, requires the outputs to match PyTorch
+(SO-101 pick-cube: max error 2.4e-6, 0.15 ms per call) and runs a ROS 2 node that publishes what the policy would do on
+`/policy/<name>/action`, never on a topic that moves anything. Velocity policies also get what the safety governor's
+logic would let through.
+
 ## Policy videos
 
 Each run logs a video to MLflow (P6.5), rendered headless on the GB10 GPU with EGL (the services set the driver's

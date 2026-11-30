@@ -29,7 +29,11 @@ def stubs(exit_code: int, run_id: str | None, value: float):
         calls.append("register")
         return "3"
 
-    return [train, evaluate, register]
+    @activity.defn(name="export")
+    async def export(spec: JobSpec, version: str) -> None:
+        calls.append("export")
+
+    return [train, evaluate, register, export]
 
 
 async def run_case(spec: JobSpec, exit_code=0, run_id="r" * 32, value=12.0) -> JobResult:
@@ -64,4 +68,15 @@ def test_failed_training_fails_the_workflow():
 def test_unknown_service_is_rejected_before_training():
     with pytest.raises(WorkflowFailureError):
         asyncio.run(run_case(JobSpec(service="gazebo")))
+    assert calls == []
+
+
+def test_export_after_register():
+    r = asyncio.run(run_case(JobSpec(service="playground1", min_reward=1, register_as="so101", export=True)))
+    assert calls == ["train", "evaluate", "register", "export"] and r.exported
+
+
+def test_export_needs_playground1_and_register():
+    with pytest.raises(WorkflowFailureError):
+        asyncio.run(run_case(JobSpec(service="mujoco", register_as="go1", export=True)))
     assert calls == []
