@@ -1,0 +1,26 @@
+# Managed by homelab Ansible (role policy_runner). runbooks/sim2real.md
+# Shadow mode only: publishes under /policy/{{ policy.name }}/ and nothing that moves the robot.
+[Unit]
+Description=Policy shadow runner {{ policy.name }} v{{ policy.version }} (TensorRT, ROS 2 Kilted over Zenoh)
+Requires=docker.service
+After=docker.service ros-zenoh-router.service
+Wants=ros-zenoh-router.service
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/bin/docker rm -f policy-runner-{{ policy.name }}
+ExecStart=/usr/bin/docker run --rm --name policy-runner-{{ policy.name }} --network host --init \
+  --device nvidia.com/gpu=all --cap-drop ALL --security-opt no-new-privileges:true --memory 1g \
+  --log-opt max-size=5m --log-opt max-file=2 \
+{% for m in policy_runner_trt_mounts %}
+  -v {{ m }}:ro \
+{% endfor %}
+  -v {{ policy_runner_root }}/policies/{{ policy.name }}-v{{ policy.version }}:/policy:ro \
+  -v {{ policy_runner_root }}/config/{{ policy.name }}.yaml:/etc/policy-runner/{{ policy.name }}.yaml:ro \
+  {{ policy_runner_image }} /etc/policy-runner/{{ policy.name }}.yaml
+ExecStop=/usr/bin/docker stop -t 10 policy-runner-{{ policy.name }}
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

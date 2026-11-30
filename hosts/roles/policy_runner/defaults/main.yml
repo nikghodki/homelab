@@ -1,0 +1,18 @@
+---
+# Policy shadow runners on the Jetson (plan P6.8; runbooks/sim2real.md). Each entry: a registered MLflow model version
+# exported with robots/sim/export (export/<name>-v<version>/ in its run). kind: actions (raw action vector) or twist
+# (also mapped to a velocity and run through the safety governor's logic in shadow; needs `twist` index/scale keys).
+policy_runner_policies:
+  - {name: so101-pick-cube, version: "1", kind: actions}
+policy_runner_root: /opt/homelab/policy-runner
+policy_runner_image: homelab/policy-runner:kilted-1
+policy_runner_mlflow: http://192.168.86.36:5000
+policy_runner_repo: "{{ playbook_dir }}/../.."
+# JetPack's TensorRT and CUDA runtime, mounted read-only into the runner (the image has no TensorRT of its own).
+policy_runner_trt_mounts:
+  - /usr/lib/aarch64-linux-gnu/libnvinfer.so.10:/usr/local/lib/trt/libnvinfer.so.10
+  - /usr/lib/aarch64-linux-gnu/libnvinfer_plugin.so.10:/usr/local/lib/trt/libnvinfer_plugin.so.10
+  - /usr/lib/aarch64-linux-gnu/libnvonnxparser.so.10:/usr/local/lib/trt/libnvonnxparser.so.10
+  - /usr/local/cuda-13.2/lib64/libcudart.so.13:/usr/local/lib/trt/libcudart.so.13
+  - /usr/lib/python3.12/dist-packages/tensorrt:/usr/local/lib/trt/python/tensorrt
+policy_runner_cudart_dir: /usr/local/cuda-13.2/lib64

@@ -24,6 +24,7 @@ class JobSpec:
     min_reward: float | None = None                 # evaluation gate on the service's reward metric; None = no gate
     register_as: str | None = None                  # MLflow registered model name; None = don't register
     max_hours: float = 6.0                          # wall-clock limit for training, memory wait included
+    export: bool = False                            # after registering: ONNX export for the Jetson (playground1 only)
 
 
 @dataclass
@@ -47,6 +48,7 @@ class JobResult:
     train: TrainResult
     evaluation: EvalResult | None = None
     model_version: str | None = None
+    exported: bool = False
     state: str = "done"
 
 
@@ -63,6 +65,8 @@ class SimJob:
     async def run(self, spec: JobSpec) -> JobResult:
         if spec.service not in SERVICES:
             raise ApplicationError(f"unknown service {spec.service!r}; one of {sorted(SERVICES)}", non_retryable=True)
+        if spec.export and (spec.service != "playground1" or not spec.register_as):
+            raise ApplicationError("export needs service playground1 and --register", non_retryable=True)
         once = RetryPolicy(maximum_attempts=1)
 
         self._phase = "train"  # waits for memory, then runs; `simq show` adds the activity's last heartbeat
@@ -90,5 +94,11 @@ class SimJob:
             result.model_version = await workflow.execute_activity(
                 "register", args=[spec, train.run_id], result_type=str,
                 start_to_close_timeout=timedelta(minutes=5), retry_policy=RetryPolicy(maximum_attempts=3))
+            if spec.export:
+                self._phase = "exporting"
+                await workflow.execute_activity(
+                    "export", args=[spec, result.model_version], start_to_close_timeout=timedelta(minutes=20),
+                    retry_policy=RetryPolicy(maximum_attempts=2))
+                result.exported = True
         self._phase = result.state = "done"
         return result

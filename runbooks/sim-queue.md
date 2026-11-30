@@ -26,7 +26,7 @@ simq show <id>                 # phase while running; the result when done
 simq cancel <id>               # stops the job's container (docker stop)
 ```
 
-`submit` options: `--needs-gib` (the job's footprint for the start check, default 6), `--min-reward` (the evaluation
+`submit` options: `--export` (after registering, ONNX export for the Jetson; playground1 only, runbooks/sim2real.md), `--needs-gib` (the job's footprint for the start check, default 6), `--min-reward` (the evaluation
 gate; none = no gate), `--register NAME` (MLflow registered model, only if the gate passes), `--max-hours` (default 6,
 memory wait included), `--wait`.
 
@@ -43,7 +43,8 @@ memory wait included), `--wait`.
    `runs:/<run>/policy` (MuJoCo 0.2.0) or `runs:/<run>/checkpoint` (Isaac Lab, Playground 1.x), tags `sim.service`,
    `sim.args`.
 
-Export to ONNX/TensorRT (P6.8) is the next step to add between evaluate and register.
+4. **Export** (with `--export`, after registering): `policy-export` writes `export/<model>-v<version>/` (ONNX,
+   reference inputs/outputs, manifest) to the run, for the Jetson (runbooks/sim2real.md).
 
 ## Deploy or change
 

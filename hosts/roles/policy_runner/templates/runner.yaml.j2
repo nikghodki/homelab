@@ -1,0 +1,9 @@
+# Managed by homelab Ansible (role policy_runner). runbooks/sim2real.md
+name: {{ policy.name }}
+policy_dir: /policy
+kind: {{ policy.kind }}
+{% if policy.kind == "twist" %}
+twist: {{ policy.twist | to_json }}
+# The robot's limits (robots/safety/limits.yaml), for the governor shadow.
+limits: {{ lookup('file', policy_runner_repo + '/robots/safety/limits.yaml') | from_yaml | to_json }}
+{% endif %}

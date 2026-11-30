@@ -178,6 +178,10 @@ jobs:
         if: ${{ !cancelled() && steps.scope.outputs.code == 'true' && steps.pyci.outcome == 'success' }}
         working-directory: robots/safety/governor
         run: PYTHONPATH=. python -m pytest -q tests
+      - name: Policy shadow runner (topics, equivalence gate, governor shadow; no ROS or TensorRT)
+        if: ${{ !cancelled() && steps.scope.outputs.code == 'true' && steps.pyci.outcome == 'success' }}
+        working-directory: robots/policy_runner
+        run: PYTHONPATH=".:../safety/governor" python -m pytest -q tests
       - name: Robot motion bridge (pure logic; no ROS)
         if: ${{ !cancelled() && steps.scope.outputs.code == 'true' && steps.pyci.outcome == 'success' }}
         working-directory: robots/safety/motion_bridge

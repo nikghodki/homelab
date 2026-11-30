@@ -228,6 +228,8 @@ After these tests the root disk was 15% used. dgx-1: Isaac Sim 17.1 GB + the vie
 - P6.5: MLflow is up ([mlflow.md](mlflow.md)); MuJoCo and Isaac Lab RSL-RL runs and `measure.sh`'s footprint log to it.
   Policy videos are done (see [Policy videos](#policy-videos)). Still to do: skrl/rl_games runs (the wrapper only
   hooks RSL-RL).
+- P6.8: sim to real, shadow mode ([sim2real.md](sim2real.md)): export to ONNX, TensorRT on the Jetson, output
+  equivalence, a ROS 2 runner that publishes only under `/policy/<name>/`. Next: a robot.
 - P6.6: the job queue is up ([sim-queue.md](sim-queue.md)): `simq submit` → wait for memory → train → evaluate →
   register, one job at a time on dgx-2. Still to do: the `jobs.submit` MCP tool with approval, a DGXMM budget entry,
   a PR with the result.
