@@ -309,7 +309,9 @@
 				health_interval 5s
 				health_timeout 3s
 				fail_duration 10s
-				header_up Host {upstream_hostport}
+				# No `header_up Host {upstream_hostport}` here: LiteLLM builds UI redirects (e.g. /ui -> /ui/)
+				# from the request's Host header, and rewriting it to the upstream address sent the browser a
+				# 307 to the unreachable cluster IP. Let the public Host pass through instead.
 				header_up X-Real-IP {remote_host}
 				header_up X-Forwarded-For {remote_host}
 				header_up Cookie "_edge_auth[^;]*(;\s*)?" ""
