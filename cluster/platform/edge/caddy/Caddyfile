@@ -382,6 +382,18 @@
 		}
 	}
 
+	# Project NOMAD (Command Center): host Docker on dgx-1, admin UI on :8080 (0.0.0.0, so also direct
+	# on the LAN/tailnet IP). Its own login (AdonisJS Shield), so no edge sign-in. AI chat streams, so
+	# no buffering; the admin also takes document uploads.
+	@nomad host nomad.nghodki.ai
+	handle @nomad {
+		reverse_proxy 192.168.86.44:8080 {
+			import strip_session_cookie
+			header_up X-Real-IP {remote_host}
+			flush_interval -1
+		}
+	}
+
 	# The ops agent's portal (decision 0013, runbooks/ops-agent.md), in k3s on its fixed ClusterIP. Signed in (admins).
 	# Without a session only /healthz (Gatus) and /ntfy-action/* (ntfy's Snooze/Dismiss buttons: a random per-message
 	# token for one incident, and they can only make the agent quieter, never approve anything; Q9).
