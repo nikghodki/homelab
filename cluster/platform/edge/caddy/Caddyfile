@@ -382,16 +382,12 @@
 		}
 	}
 
-	# Project NOMAD (Command Center): host Docker on dgx-1, admin UI on :8080 (0.0.0.0, so also direct
-	# on the LAN/tailnet IP). Its own login (AdonisJS Shield), so no edge sign-in. AI chat streams, so
-	# no buffering; the admin also takes document uploads.
+	# Project NOMAD (Command Center): host Docker stack on dgx-1 (/opt/project-nomad, runbooks/nomad.md).
+	# No login of its own, so it's behind the front-door sign-in (edge-auth / Pocket ID, admins); the backend
+	# is the token gate on dgx-1's LAN IP that refuses anything without the front door's X-Edge-Origin token.
 	@nomad host nomad.nghodki.ai
 	handle @nomad {
-		reverse_proxy 192.168.86.44:8080 {
-			import strip_session_cookie
-			header_up X-Real-IP {remote_host}
-			flush_interval -1
-		}
+		import signed_in 192.168.86.44:8080 admins
 	}
 
 	# The ops agent's portal (decision 0013, runbooks/ops-agent.md), in k3s on its fixed ClusterIP. Signed in (admins).

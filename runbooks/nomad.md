@@ -7,12 +7,13 @@ through the host's Docker socket, and dgx-1 is aarch64 while the upstream images
 
 | | |
 |---|---|
-| What | NOMAD admin (Command Center) + MySQL + Redis; Dozzle for container logs |
+| What | NOMAD admin (Command Center) + MySQL + Redis; Dozzle for container logs; a Caddy **token gate** in front of admin |
 | Runs as | Docker compose project `project-nomad` on dgx-1 |
 | In Git | nothing (host stack, like DGXMM — the admin image is built on the host, below) |
 | Version | `1.35.3` (tag `v1.35.3` of Crosstalk-Solutions/project-nomad); source at `/opt/project-nomad/src` |
-| Listens | admin `:8080` on `0.0.0.0` (`https://nomad.nghodki.ai` via the front door; direct on the LAN/tailnet IP), Dozzle `127.0.0.1:9999` only |
-| State | `/opt/project-nomad/{storage,mysql,redis}`; secrets in `/opt/project-nomad/.env` (0600, root) |
+| Sign-in | front door (edge-auth / Pocket ID, `admins`): NOMAD has no login of its own, so the route is `import signed_in` ([sign-in.md](sign-in.md)) |
+| Listens | gate `192.168.86.44:8080` (dgx-1's LAN IP only; admin is published nowhere — the gate reaches it over the compose network), Dozzle `127.0.0.1:9999` only |
+| State | `/opt/project-nomad/{storage,mysql,redis}`; secrets in `/opt/project-nomad/.env` (0600, root); the gate's Caddyfile at `/opt/project-nomad/gate/Caddyfile` (0600, uid 65532 — it holds the edge origin token) |
 
 ## Why a local image
 
@@ -37,17 +38,28 @@ sudo docker compose -p project-nomad up -d
 ## Check
 
 ```bash
-ssh dgx-1 'curl -fsS http://127.0.0.1:8080/api/health'     # {"status":"ok"}
-curl -fsS https://nomad.nghodki.ai/api/health               # via the front door (LAN VIP or tailnet)
-curl -fsS http://192.168.86.44:8080/api/health              # direct on the LAN
-curl -fsS http://100.65.137.82:8080/api/health              # direct on the tailnet
+# on dgx-1 (the gate is bound to the LAN IP, not loopback):
+ssh dgx-1 'curl -s -o /dev/null -w "%{http_code}\n" http://192.168.86.44:8080/'                 # 403 "Use https://nomad.nghodki.ai"
+ssh dgx-1 'sudo docker exec nomad_admin curl -fsS http://localhost:8080/api/health'              # {"status":"ok"} (inside the compose network)
+# from any client:
+curl -s -o /dev/null -w "%{http_code}\n" https://nomad.nghodki.ai/   # 302 to id.nghodki.ai when signed out; 200 after Pocket ID sign-in
 ```
+
+The gate refuses anything without the front door's `X-Edge-Origin` token (403), so direct LAN/tailnet access
+to `:8080` is intentionally gone — NOMAD is only reachable through the signed-in front door.
 
 ## Notes
 
-- First run: the setup wizard at `https://nomad.nghodki.ai` creates the first admin user. NOMAD has its own
-  login (AdonisJS Shield), so the edge route is a plain reverse_proxy like `ha.nghodki.ai`, no `signed_in`.
+- NOMAD has **no login of its own** (no auth middleware; AdonisJS Shield here is CSRF only), which is why it
+  uses the front-door sign-in like ops/docs/status/mlflow rather than an app-level OIDC client like DGXMM.
+  Signed-out browsers get a 302 to `https://id.nghodki.ai/authorize?...client_id=edge-auth...`; the edge-auth
+  client admits only `admins`.
+- The gate follows [sign-in.md](sign-in.md) "Apps without their own login": a Caddy site on the host's LAN IP
+  checking `X-Edge-Origin` (the token Ansible keeps as `console_secrets.edge_origin_token`; here it was rendered
+  from the live `edge/edge-auth` Secret's `origin-token` key), stripping the header, and proxying to admin.
+  No access log on the gate (it would record the token).
+- First run: after Pocket ID sign-in, the setup wizard at `https://nomad.nghodki.ai` walks through content setup.
 - The AI assistant can use an OpenAI-compatible endpoint instead of downloading an Ollama model: the fleet
   `default` alias at `http://model.nghodki.ai/v1` (runbooks/litellm.md).
 - Child apps installed from the Supply Depot run on their own host ports on dgx-1; they are reachable
-  directly by IP, and need their own edge route if they should get a domain name.
+  directly by IP, and need their own edge route (and gate, if they have no login) if they should get a domain name.
