@@ -1,0 +1,27 @@
+# A2A agent card for the Antares vulnerability-localization agent. Scanned in CI by a2a-scanner
+# (.github/scripts/scan-agents.py). It doesn't serve A2A yet; like the ops-agent card it documents what the
+# agent is and what it may do. Built on Cisco's open-weight Antares model (fdtn-ai/antares-1b, Apache-2.0).
+name: Antares
+description: >-
+  Batch security agent for the homelab fleet, built on Cisco's open-weight Antares model. Given a CWE identifier
+  and description plus a code repository, it identifies which files are likely affected by the reported weakness
+  and reports them as SARIF or JSON. It inspects a read-only repository snapshot with a fixed set of read-only
+  search commands inside an isolated, network-less sandbox with a per-command timeout, and it changes nothing.
+url: https://antares.nghodki.ai/a2a
+version: 0.1.0
+protocolVersion: 0.3.0
+provider:
+  organization: nikghodki homelab
+  url: https://nghodki.ai
+capabilities:
+  streaming: false
+  pushNotifications: false
+defaultInputModes: [text/plain]
+defaultOutputModes: [application/json]
+skills:
+  - id: localize-vulnerabilities
+    name: Localize a CWE in a repository
+    description: >-
+      Given a CWE identifier and its description, searches a read-only repository snapshot for the files most
+      likely affected and reports candidate file paths as SARIF or JSON. Read-only and sandboxed; no changes.
+    tags: [security, read-only, batch]

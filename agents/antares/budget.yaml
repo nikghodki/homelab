@@ -1,0 +1,5 @@
+# Batch tool: bounded per run. The model is local (vLLM on a Spark), so there is no LiteLLM price to enforce;
+# these are self-imposed per-run caps. terminal_calls mirrors the Antares model's own 15-call agent budget.
+tokens_per_day: 5000000
+runs_in_flight: 1
+per_run: {tokens: 200000, terminal_calls: 15, minutes: 20}

@@ -1,0 +1,11 @@
+# What the Antares agent may use. It is a batch scanner, not an interactive agent: one dedicated model route,
+# no MCP servers, no host access, no NATS, no A2A peers. The contract automation that turns this into a LiteLLM
+# key / NATS account is not built yet (docs-site agents/index.md), so this is declarative for now.
+models: [antares-1b]   # dedicated vLLM route on a Spark (OpenAI-compatible); not yet a LiteLLM on-demand alias
+mcp_servers: []
+host_access: none
+temporal: none
+ntfy: none
+github: none           # reads a repo snapshot handed to it; no GitHub API access
+nats_subjects: []
+a2a_peers: []
