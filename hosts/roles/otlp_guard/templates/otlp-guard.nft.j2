@@ -1,0 +1,15 @@
+#!/usr/sbin/nft -f
+# Managed by homelab Ansible (role otlp_guard). Docs-site, Observability, "What is collected";
+# hosts/stacks/observe publishes 4317-4320 here. Its own table: nothing else (k3s, Docker,
+# iptables-nft) touches it. Recreated on every load.
+# Only docker-DNAT'd traffic (the published ports) is filtered; everything else keeps the policy.
+table inet otlp_guard
+delete table inet otlp_guard
+table inet otlp_guard {
+	chain forward {
+		type filter hook forward priority filter - 10; policy accept;
+		ct state established,related accept
+		ct status dnat tcp dport { {{ otlp_guard_dports | join(', ') }} } ip saddr { {{ otlp_guard_sources | join(', ') }} } accept
+		ct status dnat tcp dport { {{ otlp_guard_dports | join(', ') }} } counter drop comment "OTLP ingress (otel-fleet 4319/4320, otel-defenseclaw 4317/4318): fleet hosts only"
+	}
+}

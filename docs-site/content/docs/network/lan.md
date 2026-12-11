@@ -44,7 +44,7 @@ Services that publish on all interfaces or on a LAN address (full list in [Ports
 | dgx-1 | 8971 | Fleet API (TLS) | bearer token |
 | dgx-2 | 3000 | Grafana | Pocket ID or break-glass admin |
 | dgx-2 | 6006 | Phoenix | Pocket ID or break-glass admin |
-| dgx-2 | 4317–4320 | OTLP receivers | none |
+| dgx-2 | 4317–4320 | OTLP receivers | fleet hosts only, nftables `otlp_guard` |
 | dgx-2 | 7233 | Temporal gRPC | mTLS, client certificate from the Temporal CA; roles per namespace |
 | dgx-2 | 8233, 9233 | Temporal UI, metrics | UI: Pocket ID |
 | dgx-2 | 4181, 5000 | MLflow (UI gate, job API) | front door token (sign-in at the door); basic auth |
@@ -52,7 +52,7 @@ Services that publish on all interfaces or on a LAN address (full list in [Ports
 | Jetson | 8123 | Home Assistant | its own login |
 | Jetson | 8642 | Hermes api_server (main profile) | dgx-1 only (Open WebUI), nftables `hermes_api_guard` |
 | Jetson | 8200 | RoboClaw control center | (unverified) |
-| Jetson | 7447 | Zenoh router | **none** (no Zenoh auth/TLS yet) |
+| Jetson | 7447 | Zenoh router | Jetson, Pi, Gatus only, nftables `zenoh_router_guard` (no app-level auth yet) |
 | Dell | 8081 | Gatus via status-gate | front door token (sign-in at the door); `/health`, `/metrics`, heartbeat open |
 | Dell | 8085 | ntfy | ntfy users |
 | Dell | 4180, 4181 | Homepage, docs site (ops stack Caddy) | front door token (sign-in at the door) |

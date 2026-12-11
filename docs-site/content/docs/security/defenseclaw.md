@@ -141,7 +141,8 @@ Details, device registration and limits: [Edge Connector and Fleet](edge-connect
 
 ## Telemetry
 
-Gateways send OTLP to dgx-2's `otel-defenseclaw` collector (4317 gRPC / 4318 HTTP): logs → Loki, traces → Tempo,
+Gateways send OTLP to dgx-2's `otel-defenseclaw` collector (4317 gRPC / 4318 HTTP; the ingress is nft-guarded to
+fleet hosts, role `otlp_guard`): logs → Loki, traces → Tempo,
 metrics → VictoriaMetrics. The collector config is DefenseClaw's own (adapted, `hosts/stacks/observe/otel-defenseclaw/`).
 All 19 DefenseClaw dashboards and its alert rules are vendored ([Dashboards](../observability/dashboards.md),
 [Alert rules](../observability/alert-rules.md)).

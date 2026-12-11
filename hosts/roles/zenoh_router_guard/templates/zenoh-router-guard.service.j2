@@ -1,0 +1,14 @@
+# Managed by homelab Ansible (role zenoh_router_guard). runbooks/robot-ros.md, "Zenoh router guard".
+# Stop (or disable) to remove the rule; it never touches the router.
+[Unit]
+Description=Zenoh router (:{{ zenoh_router_guard_port }}) only from {{ zenoh_router_guard_sources | join(', ') }}
+After=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f {{ zenoh_router_guard_file }}
+ExecStop=/usr/sbin/nft delete table inet zenoh_router_guard
+RemainAfterExit=true
+
+[Install]
+WantedBy=multi-user.target

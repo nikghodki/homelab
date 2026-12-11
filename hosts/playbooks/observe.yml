@@ -30,3 +30,5 @@
           PHOENIX_ADMIN_PASSWORD: "{{ observe_secrets.phoenix_admin_password }}"
           OIDC_GRAFANA_SECRET: "{{ console_secrets.oidc_grafana_secret }}"
           OIDC_PHOENIX_SECRET: "{{ console_secrets.oidc_phoenix_secret }}"
+    # The published OTLP ports (4317-4320) answer only to fleet hosts (docs-site, Observability).
+    - role: otlp_guard
