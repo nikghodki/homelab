@@ -37,8 +37,8 @@ Pocket ID rows: 2026-11-16, after their move into k3s).
 |---|---|---|
 | 3000 | all | Grafana |
 | 6006 | all | Phoenix (UI and OTLP HTTP `/v1/traces`) |
-| 4317, 4318 | all | otel-defenseclaw (OTLP gRPC/HTTP) |
-| 4319, 4320 | all | otel-fleet (OTLP gRPC/HTTP), host collectors push here |
+| 4317, 4318 | all (nftables: fleet hosts only) | otel-defenseclaw (OTLP gRPC/HTTP) |
+| 4319, 4320 | all (nftables: fleet hosts only) | otel-fleet (OTLP gRPC/HTTP), host collectors push here |
 | 1411 | 192.168.86.36 | Pocket ID (Docker): **stopped** since the move into k3s (2026-11-16); only `id.nghodki.ai` now |
 | 7233 | 192.168.86.36 | Temporal frontend gRPC (mTLS required) |
 | 8233 | 192.168.86.36 | Temporal Web UI |
@@ -61,7 +61,7 @@ the Postgres instances, MLflow 5000 inside the stack.
 | 8642 | all (nftables: loopback and dgx-1 only) | Hermes api_server, main profile (Open WebUI's Hermes model) |
 | 8643 | 100.78.145.123 | Hermes api_server, hermes-nikhil |
 | 8200 | all | RoboClaw control center |
-| 7447 | all | Zenoh router |
+| 7447 | all (nftables: loopback, this host, Pi and Gatus only) | Zenoh router |
 | 7880 | 127.0.0.1, ::1 | LiveKit |
 | 18970 | 127.0.0.1 | DefenseClaw gateway (nikjetson) |
 | 18980 | 127.0.0.1 | DefenseClaw gateway (hermes-nikhil) |

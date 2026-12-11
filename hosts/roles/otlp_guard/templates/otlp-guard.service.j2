@@ -1,0 +1,14 @@
+# Managed by homelab Ansible (role otlp_guard). Docs-site, Observability, "What is collected".
+# Stop (or disable) to remove the rule; it never touches the collectors.
+[Unit]
+Description=OTLP ingress (:4317-4320 published) only from {{ otlp_guard_sources | join(', ') }}
+After=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f {{ otlp_guard_file }}
+ExecStop=/usr/sbin/nft delete table inet otlp_guard
+RemainAfterExit=true
+
+[Install]
+WantedBy=multi-user.target

@@ -7,6 +7,14 @@
   roles:
     - role: ros_zenoh_router
 
+# The router binds every interface and rmw_zenoh has no auth yet, so the Jetson drops :7447 for
+# everyone but the robot's own clients (runbooks/robot-ros.md, "Zenoh router guard").
+- name: Zenoh router guard
+  hosts: jetson_group
+  become: true
+  roles:
+    - role: zenoh_router_guard
+
 - name: LiDAR driver
   hosts: edge
   become: true

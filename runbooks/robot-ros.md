@@ -101,6 +101,26 @@ Pi node exits (client mode gives up at once) and systemd retries every 5 s until
 To rebuild the router image (new base digest or rmw_zenoh), change `ros_zenoh_router_base_image`
 and bump `ros_zenoh_router_image_tag` in the role defaults, then run the playbook.
 
+## Zenoh router guard
+
+The router binds `tcp/[::]:7447` on every interface and rmw_zenoh has no auth yet, so a host-level
+nftables table (role `zenoh_router_guard`, play in `playbooks/robot.yml`) drops the port for everyone
+but the robot's own clients: loopback (the Jetson's ROS nodes and `ros2-kilted`), the Jetson's own LAN
+address (its nodes may connect over the locator the router advertises), the Pi (192.168.86.39, the
+LiDAR client) and the Dell (192.168.86.49, the Gatus uptime probe). This is a network guard, not
+authentication: app-level Zenoh auth/TLS remains the real fix (known-limits).
+
+```bash
+# On the Jetson
+sudo nft list table inet zenoh_router_guard         # the rules
+sudo nft list chain inet zenoh_router_guard input   # the drop counter (should stay 0)
+```
+
+Healthy after the guard: Gatus "Zenoh router (ROS 2)" stays green and `ros2-kilted topic hz /scan`
+on the Jetson keeps streaming. A non-zero drop counter names a client missing from
+`zenoh_router_guard_sources` (role defaults): add it there if it is legitimate, investigate if not.
+To remove the rule: `sudo systemctl disable --now zenoh-router-guard`.
+
 ## Known issues
 
 - **Peer mode doesn't work across hosts here.** With the default `mode: "peer"` and only

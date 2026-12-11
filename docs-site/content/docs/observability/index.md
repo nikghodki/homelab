@@ -45,6 +45,11 @@ flowchart LR
 On each host, two Ansible roles do the collecting: `fleet_metrics` (the `:9109` agent, `playbooks/fleet-metrics.yml`,
 also in `site.yml`) and `otel_host_collector` (`otelcol-contrib` with its config, `playbooks/collectors.yml`).
 
+Ingress on dgx-2 is guarded: role `otlp_guard` (play in `playbooks/observe.yml`) drops the published OTLP ports
+(4317–4320, docker-DNAT'd onto the collectors' 4317/4318) for every source except the fleet hosts — the host
+collectors and the DefenseClaw gateways. Locally generated and bridge-internal traffic never traverses the rule.
+Phoenix's own OTLP endpoint (`:6006/v1/traces`) shares the UI port and is not guarded; nothing sends to it yet (P2.6).
+
 | Source | Where | How | Lands in |
 |---|---|---|---|
 | Host metrics (CPU, load, memory, paging, network, processes, disk, filesystems) | every host | `hostmetrics` receiver, 30 s | VictoriaMetrics (`system_*`) |

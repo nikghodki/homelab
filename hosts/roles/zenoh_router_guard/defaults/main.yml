@@ -1,0 +1,10 @@
+---
+# Who may reach the Zenoh router on the Jetson (tcp/[::]:7447, host-network container; runbooks/robot-ros.md,
+# "Zenoh router guard"). rmw_zenoh has no auth yet, so the Jetson drops the port for everyone but the
+# robot's own clients. Loopback is always allowed (the Jetson's ROS nodes and the ros2-kilted CLI).
+zenoh_router_guard_port: 7447
+zenoh_router_guard_sources:
+  - 192.168.86.211  # jetson itself: its ROS nodes may connect over the LAN address the router advertises
+  - 192.168.86.39   # pi: the rmw_zenoh client (LiDAR driver, role ros_lidar)
+  - 192.168.86.49   # dell (omarchy): the Gatus uptime probe "Zenoh router (ROS 2)"
+zenoh_router_guard_file: /etc/homelab/zenoh-router-guard.nft

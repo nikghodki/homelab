@@ -1,0 +1,16 @@
+---
+# Who may reach the observe stack's OTLP ingress on dgx-2 (docs-site, Observability, "What is collected").
+# The published ports 4317-4320 are docker-DNAT'd onto the collectors' 4317/4318, so the rule lives on
+# the forward path and matches the post-DNAT ports. Locally generated traffic (dgx-2's own collector
+# hairpinning through docker) and bridge-internal container traffic never traverse the chain.
+# Senders: the host collectors on every device (otel-fleet, 4319/4320; dgx-1 over the QSFP pair) and the
+# DefenseClaw gateways on the Jetson and dgx-1 (otel-defenseclaw, 4317/4318).
+otlp_guard_dports: [4317, 4318]  # post-DNAT container ports (published: 4317-4320)
+otlp_guard_sources:
+  - 192.168.86.44   # dgx-1 (LAN)
+  - 10.100.136.1    # dgx-1 (QSFP; its collector's endpoint override goes through here)
+  - 192.168.86.36   # dgx-2 itself (its collector normally hairpins through docker; covers the rest)
+  - 192.168.86.211  # jetson: host collector and both DefenseClaw gateways
+  - 192.168.86.39   # pi: host collector
+  - 192.168.86.49   # dell (omarchy): host collector
+otlp_guard_file: /etc/homelab/otlp-guard.nft

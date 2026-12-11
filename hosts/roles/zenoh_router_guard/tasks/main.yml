@@ -1,0 +1,42 @@
+---
+# Only the robot's own clients reach the Zenoh router on the Jetson (runbooks/robot-ros.md,
+# "Zenoh router guard"). Loads its own nftables table; does not restart the router.
+- name: Directory for the rule
+  ansible.builtin.file:
+    path: "{{ zenoh_router_guard_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Rule file
+  ansible.builtin.template:
+    src: zenoh-router-guard.nft.j2
+    dest: "{{ zenoh_router_guard_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Reload the Zenoh router guard
+
+- name: Unit
+  ansible.builtin.template:
+    src: zenoh-router-guard.service.j2
+    dest: /etc/systemd/system/zenoh-router-guard.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: zenoh_router_guard_unit
+  notify:
+    - Reload systemd
+    - Reload the Zenoh router guard
+
+- name: Flush handlers (systemd sees the unit, the rule is current)
+  ansible.builtin.meta: flush_handlers
+
+- name: Unit is enabled and started
+  ansible.builtin.systemd_service:
+    name: zenoh-router-guard.service
+    enabled: true
+    state: started
+  when: not (ansible_check_mode and zenoh_router_guard_unit is changed)

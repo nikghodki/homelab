@@ -1,0 +1,14 @@
+#!/usr/sbin/nft -f
+# Managed by homelab Ansible (role zenoh_router_guard). runbooks/robot-ros.md, "Zenoh router guard".
+# Its own table: nothing else (k3s, Docker, iptables-nft) touches it. Recreated on every load.
+# The router is a host-network container, so this is the plain input path, like hermes_api_guard.
+table inet zenoh_router_guard
+delete table inet zenoh_router_guard
+table inet zenoh_router_guard {
+	chain input {
+		type filter hook input priority filter - 10; policy accept;
+		tcp dport {{ zenoh_router_guard_port }} iif "lo" accept
+		tcp dport {{ zenoh_router_guard_port }} ip saddr { {{ zenoh_router_guard_sources | join(', ') }} } accept
+		tcp dport {{ zenoh_router_guard_port }} counter drop comment "Zenoh router: robot clients only (Jetson, Pi, Gatus)"
+	}
+}
