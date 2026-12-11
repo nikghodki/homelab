@@ -1,0 +1,5 @@
+# Antares is a batch CI scanner, not a hooked interactive agent: it makes no agent tool calls for a DefenseClaw
+# hook connector to inspect, and its model runs on a dedicated local vLLM route. Governance here is the sandbox
+# (network=none, read-only repo snapshot, per-command timeout) rather than a hook route. tier read-only.
+route: none
+tier: read-only
