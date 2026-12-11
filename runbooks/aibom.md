@@ -157,8 +157,8 @@ A loaded model can use most of a Spark's unified (CPU+GPU) memory; both Sparks c
 grep MemAvailable /proc/meminfo
 sudo journalctl -t cisco-aibom --since today -o cat | grep -E '"aibom.skipped"|"event": "aibom"'
 ```
-dgx-2's run (its own container, the Jetson's two Hermes copies and its Home Assistant image) has a 3 h limit per
-target and 10 h in all. The Jetson only scans `roboclaw` now (1 h default limit, 01:30).
+dgx-2's run (its own container, the Jetson's two Hermes copies and its Home Assistant image) has a 5 h limit per
+target and 14 h in all. The Jetson only scans `roboclaw` now (1 h default limit, 01:30).
 
 ```bash
 # the Jetson's images, scanned on dgx-2
