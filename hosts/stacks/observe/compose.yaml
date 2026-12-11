@@ -145,7 +145,9 @@ services:
       PHOENIX_DEFAULT_ADMIN_INITIAL_PASSWORD: ${PHOENIX_ADMIN_PASSWORD:?set in .env}
       PHOENIX_TELEMETRY_ENABLED: "false"
       PHOENIX_ROOT_URL: https://phoenix.nghodki.ai
-      PHOENIX_CSRF_TRUSTED_ORIGINS: https://phoenix.nghodki.ai
+      # Pocket ID too: the OAuth callback navigates back from id.nghodki.ai, and Phoenix's origin check
+      # 401s ("untrusted referer") any Referer whose host is not listed here.
+      PHOENIX_CSRF_TRUSTED_ORIGINS: https://phoenix.nghodki.ai,https://id.nghodki.ai
       PHOENIX_OAUTH2_POCKETID_DISPLAY_NAME: Pocket ID
       PHOENIX_OAUTH2_POCKETID_CLIENT_ID: phoenix
       PHOENIX_OAUTH2_POCKETID_CLIENT_SECRET: ${OIDC_PHOENIX_SECRET:?set in .env}
