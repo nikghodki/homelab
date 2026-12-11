@@ -1,7 +1,11 @@
 # Direct Python tools used by CI. Compile with: uv pip compile --generate-hashes --python-version 3.12 --python-platform x86_64-manylinux_2_28 .github/requirements-ci.in -o .github/requirements-ci.txt
 yamllint==1.38.0
 ansible-lint==26.11.0
-cisco-ai-mcp-scanner==4.8.7
+cisco-ai-mcp-scanner==4.8.8
+# Floor for the transitive litellm mcp-scanner imports: GHSA-7hp6-4w63-5g45 (CVE-2026-114612, proxy admin -> RCE,
+# fixed per release line) and GHSA-g5ff-637f-6q2m (local file read, fixed in 1.95.0). Without it the resolver
+# picks the lowest litellm mcp-scanner allows (1.93.2, both advisories). Drop when mcp-scanner raises its own floor.
+litellm>=1.100.4
 cisco-ai-skill-scanner==2.3.2
 pytest==9.2.0
 httpx==0.28.1

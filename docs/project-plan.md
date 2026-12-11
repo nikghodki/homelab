@@ -152,7 +152,8 @@ The docs site's Status page (`docs-site/content/docs/decisions/status.md`) mirro
 ### Findings to report upstream
 Drafts in `docs/upstream-issues/` (8, not posted; post them yourself or ask).
 - Edge Connector 1.0.9 doesn't build against mbedTLS 3.6 (deprecated API + -Werror).
-- `cisco-ai-mcp-scanner` 4.8.7 pins `litellm==1.93.2` (GHSA-7hp6-4w63-5g45).
+- ~~`cisco-ai-mcp-scanner` 4.8.7 pins `litellm==1.93.2` (GHSA-7hp6-4w63-5g45).~~ Resolved 2026-12-11: 4.8.8
+  relaxed the pin; we floor `litellm>=1.100.4` in `requirements-ci.in` (see `docs/upstream-issues/08`).
 - DefenseClaw's Hermes connector supports one HERMES_HOME; a second profile stops the gateway from starting (worked around with one Linux user per profile).
 - OSS Fleet gateway denies every escalated tool hash and has no allow API (`sidecar.go` default-deny pipeline).
 - Edge Connector C tool table lacks picoclaw's `message`, `i2c`, `serial`, `spawn`, `cron`; `picoclaw_hook.py` is FFI-only and never uses the daemon socket.

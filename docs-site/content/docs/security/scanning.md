@@ -18,7 +18,7 @@ installed from hash-locked files. Full job list: [CI](../development/ci.md).
 | Vulns, misconfig in files | Trivy 0.76.2 (`fs --scanners vuln,misconfig`, HIGH/CRITICAL; no secret scanner: gitleaks and TruffleHog cover secrets) | HIGH or CRITICAL |
 | Shell | shellcheck 0.11.0 on `*.sh` and shell `*.j2` templates (`.github/scripts/shellcheck.sh`) | a warning or error |
 | Kubernetes | kubeconform 0.8.0, Kyverno CLI 1.20.0 | invalid manifest; a policy that doesn't parse; the bad-pod fixture not failing every policy |
-| MCP tools | `mcp-tool-hashes.py check`, mcp-scanner 4.8.7 (YARA, offline) | a changed tool without a hash update; HIGH/CRITICAL not accepted |
+| MCP tools | `mcp-tool-hashes.py check`, mcp-scanner 4.8.8 (YARA, offline) | a changed tool without a hash update; HIGH/CRITICAL not accepted |
 | Skills | skill-scanner 2.3.2 (`--policy strict --fail-on-severity high`) on any `SKILL.md` folder in `agents/`, `tools/` | HIGH or above (no skills in the repo yet) |
 | Agent cards | a2a-scanner 1.0.1 (yara, heuristic, spec analyzers; plus a self-test on a known-bad card) | HIGH/CRITICAL |
 | Agent code | Agentic Radar 0.14.2 (own venv) for agents with `radar.yaml` | never fails; HTML report artifact |
@@ -43,9 +43,10 @@ PR. Two servers, 44 tools. Details: [Agent cards and MCP tools](../agents/cards-
 
 ## Scanner quirks
 
-- **mcp-scanner 4.8.7 pins `litellm==1.93.2`**, which has two advisories (GHSA-7hp6-4w63-5g45, GHSA-g5ff-637f-6q2m). CI
-  only imports it as a library for the offline YARA scan, so both are ignored in `.github/osv-scanner.toml` until
-  2026-12-15. Relaxed on mcp-scanner's `main`, unreleased (upstream draft 08).
+- **mcp-scanner pulls litellm as a library** (the offline YARA scan imports it; the proxy is never started). 4.8.7
+  pinned `litellm==1.93.2`, which has two advisories (GHSA-7hp6-4w63-5g45, GHSA-g5ff-637f-6q2m); they were ignored
+  until 2026-12-15. Fixed on 2026-12-11: 4.8.8 relaxes the pin and `requirements-ci.in` floors `litellm>=1.100.4`
+  (resolves 1.113.2), so the OSV exceptions are gone (upstream draft 08, resolved).
 - **mcp-scanner always exits 0.** `scan-mcp-tools.py` reads its JSON report and sets the exit code.
 - **Agentic Radar pins `rich<14`**, skill-scanner needs `rich>=14`: Radar gets its own venv and lock.
 - **The Kyverno CLI skips policies it can't parse**, with only a log line. `check-kubernetes.sh` applies a pod that
