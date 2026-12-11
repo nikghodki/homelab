@@ -1,4 +1,4 @@
-# OSV-Scanner exceptions for the CI tool lock file in this folder only (.github/requirements-ci.txt).
+# OSV-Scanner exceptions for the CI tool lock files in this folder (.github/requirements-*.txt).
 # Each one expires, so it is looked at again; Renovate will drop it once upstream moves.
 
 [[IgnoredVulns]]
@@ -13,3 +13,35 @@ id = "GHSA-g5ff-637f-6q2m"
 ignoreUntil = 2026-12-15
 reason = """Same pin (litellm 1.93.2 via cisco-ai-mcp-scanner 4.8.7). File read through the LiteLLM *proxy* \
 /utils/transform_request endpoint, which CI never runs. Remove when mcp-scanner allows litellm>=1.95.0."""
+
+# orjson 3.13.0 is the newest release, and the four Trail of Bits advisories below (published 2026-12-10 as
+# "unpatched critical vulnerabilities in orjson") have no fixed version. orjson is only a transitive dependency
+# here: cisco-aibom 1.10.1 -> langgraph-sdk / langsmith -> orjson, and it appears in no other lock file.
+# cisco-aibom runs deterministic-only in CI, and the nightly fleet job scans the fleet's own trusted code and
+# container images, never attacker-supplied JSON, so the vulnerable orjson.loads()/dumps() paths are not reached.
+# Drop these as soon as orjson ships a patched release or cisco-aibom drops orjson.
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4403"
+ignoreUntil = 2027-01-31
+reason = """loads() caches object keys by a 64-bit hash and reuses a cached key without comparing the strings, so a \
+colliding key can overwrite an authorization field in the same or a later document (CVE-2026-111182, \
+GHSA-8w9h-qcf8-jg86). Unpatched; see the orjson note above."""
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4404"
+ignoreUntil = 2027-01-31
+reason = """dumps() heap buffer overflow when serializing strings followed by numbers in a list or tuple \
+(CVE-2026-111186, GHSA-gxwc-9pfr-x84p). Unpatched; see the orjson note above."""
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4405"
+ignoreUntil = 2027-01-31
+reason = """loads() use-after-free when decoding a released memoryview (CVE-2026-111189, \
+GHSA-xx49-6mph-j9xm). Unpatched; see the orjson note above."""
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4406"
+ignoreUntil = 2027-01-31
+reason = """dumps() heap buffer overflow when closing nested arrays (CVE-2026-120506, GHSA-x24x-6cph-g679). \
+Unpatched; see the orjson note above."""
