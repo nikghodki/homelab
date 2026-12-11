@@ -39,7 +39,7 @@ The user decides what to post. When one is posted, add the link to its file and 
 | 5 | `policy edit scanner -p` writes lowercase severity keys next to uppercase | defenseclaw | not reported | edit YAML by hand; CI test |
 | 6 | Hermes connector: one `HERMES_HOME` per account; a second profile stops the gateway | defenseclaw | not reported (add the exact error line before posting) | one Linux user per profile |
 | 7 | `skill-scanner` not found under a systemd user unit → every skill quarantined; `skill restore` fails | defenseclaw | not reported (related #796 closed, #1428 open) | PATH drop-in; manual restore |
-| 8 | mcp-scanner 4.8.7 pins `litellm==1.93.2` (two advisories) | mcp-scanner | relaxed on `main` (#289), unreleased; floor PRs #290, #295, #315 open: comment, don't file | OSV exceptions until 2026-12-15 |
+| 8 | mcp-scanner 4.8.7 pins `litellm==1.93.2` (two advisories) | mcp-scanner | resolved 2026-12-11: 4.8.8 (2026-11-30) relaxed the pin; `requirements-ci.in` floors `litellm>=1.100.4` | OSV exceptions dropped; full-repo scan clean |
 
 When a release fixes one, update `runbooks/edge-connector.md`, `policies/README.md`, `.github/osv-scanner.toml` and these
 docs.

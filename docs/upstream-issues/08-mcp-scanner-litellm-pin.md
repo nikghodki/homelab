@@ -2,6 +2,12 @@
 
 Target: github.com/cisco-ai-defense/mcp-scanner
 
+> **Resolved here on 2026-12-11 — no longer worth posting.** 4.8.8 was released 2026-11-30 with the relaxed pin
+> (`litellm>=1.93.2,!=1.94.0,...`). Its floor still allows 1.93.2, so `requirements-ci.in` now pins
+> `cisco-ai-mcp-scanner==4.8.8` plus an explicit `litellm>=1.100.4` floor (resolves 1.113.2). The time-boxed OSV
+> exceptions were dropped and a full-repo `osv-scanner` scan is clean. Upstream's own floor PRs (#290, #295, #315)
+> remain open, but we no longer depend on them.
+
 ## Upstream check (2026-11-15)
 
 - **Partly fixed on `main`, not released.** #289 (2026-10-27) changed the exact pin to a floor:
@@ -52,7 +58,7 @@ SCA tool flags it and it blocks a clean dependency gate.
 Release 4.8.8 with the relaxed pin and a floor of at least `litellm>=1.100.4`. The open PRs go to 1.106.5 / 1.109.1;
 either works. Or merge #285 / #288 so non-LLM analyzers install without litellm.
 
-## Workaround we used
+## Workaround we used (superseded)
 
 Time-boxed OSV exceptions (`ignoreUntil = 2026-12-15`) in `.github/osv-scanner.toml`, scoped to the CI tool lock file.
-Renovate will drop them once a release allows a newer litellm.
+Dropped on 2026-12-11 in favour of the real fix above: 4.8.8 + the `litellm>=1.100.4` floor in `requirements-ci.in`.
