@@ -1,0 +1,14 @@
+# Managed by homelab Ansible (role isaacsim_signal_guard). runbooks/simulation.md, "Isaac Sim".
+# Stop (or disable) to remove the rule; it never touches Isaac Sim.
+[Unit]
+Description=Isaac Sim signaling (:{{ isaacsim_signal_guard_port }}) from loopback only
+After=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f {{ isaacsim_signal_guard_file }}
+ExecStop=/usr/sbin/nft delete table inet isaacsim_signal_guard
+RemainAfterExit=true
+
+[Install]
+WantedBy=multi-user.target

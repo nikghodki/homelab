@@ -47,18 +47,23 @@ def budget_ok() -> bool:
 
 async def analyse(incident_id: int, *, engine: str = "own-loop", as_of: dt.datetime | None = None,
                   docs_commit: str | None = None, frozen: dict | None = None,
-                  may_continue: Callable[[], bool] | None = None) -> int:
+                  may_continue: Callable[[], bool] | None = None, usage_label: str | None = None) -> int:
     """Run the whole investigation and store an RCA row. Returns the RCA id."""
     inc, events = load_incident(incident_id)
     gw = Gateway()
     ctx = ToolContext(incident_id=incident_id, as_of=as_of, docs_commit=docs_commit, frozen=frozen or {})
     db.run("UPDATE incidents SET status = 'investigating', updated_at = now() WHERE id = %s", incident_id)
+    ok = False
     try:
         fl, rq = await first_look(gw, ctx, inc)
         rc = await recall(gw, ctx, inc, rq)
         go = may_continue or (lambda: mode.running() and budget_ok())
         clock = timeutil.iso(as_of) if as_of else "now (live)"
-        if not go():
+        if inc["klass"] == "self" and as_of is None:
+            # alerts about the agent itself (budget, stuck, down): evidence only; it doesn't spend the model on itself
+            rca_id = store_rca(incident_id, "deterministic", None,
+                               deterministic_rca(inc, ctx, ["an alert about the agent itself: evidence only"]), [], 0, 0, 0.0)
+        elif not go():
             rca_id = store_rca(incident_id, "deterministic", None, deterministic_rca(inc, ctx), [], 0, 0, 0.0)
         elif engine == "holmesgpt":
             from .investigate import holmes  # only in the replay/bake-off environment
@@ -68,14 +73,18 @@ async def analyse(incident_id: int, *, engine: str = "own-loop", as_of: dt.datet
         else:
             ctx.phase = "investigate"
             res = await own_loop.investigate(gw, ctx, prompts.incident_brief(inc, events, clock), fl, rc,
-                                             may_continue=go, engine=engine)
+                                             may_continue=go, engine=usage_label or engine)
             known = {r["ref"] for r in db.all_("SELECT ref FROM evidence WHERE incident_id = %s", incident_id)}
             rca = own_loop.self_check(res.rca, known) if res.rca else deterministic_rca(inc, ctx, res.notes)
             rca["trace"] = res.trace[-30:]
             rca_id = store_rca(incident_id, engine if res.rca else "deterministic", settings().model_deep, rca,
                                res.notes, res.tokens, res.tool_calls, res.seconds)
+        ok = True
     finally:
         await gw.close()
+        if not ok:   # cancelled (Stop) or failed: don't leave it "investigating"
+            db.run("UPDATE incidents SET status = 'open', updated_at = now() WHERE id = %s AND status = 'investigating'",
+                   incident_id)
     db.run("UPDATE incidents SET status = CASE WHEN status = 'investigating' THEN 'rca_ready' ELSE status END, "
            "updated_at = now() WHERE id = %s", incident_id)
     return rca_id

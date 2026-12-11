@@ -33,6 +33,8 @@ the k3s alerts and the dead man).
 | jobs | Temporal frontend (gRPC) | `tcp://192.168.86.36:7233` | connected |
 | jobs | temporal.nghodki.ai | `https://192.168.86.11/healthz` | below 400 |
 | ml | mlflow.nghodki.ai | `https://192.168.86.11/`, no redirect follow | 302 |
+| sim | isaac.nghodki.ai | `https://192.168.86.11/`, no redirect follow | 302 |
+| sim | Isaac Sim gate refuses direct access | `http://192.168.86.44:8211/` | 403 |
 | ml | MLflow job API | `http://192.168.86.36:5000/health` | 200 and body `OK` |
 | bus | NATS (TLS) | `tcp://192.168.86.44:4222` | connected |
 | bus | NATS MQTT (picoclaw) | `tcp://192.168.86.44:8883` | connected |

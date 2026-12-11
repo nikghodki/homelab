@@ -53,6 +53,18 @@ all:
     observe:
       hosts:
         dgx-2:
+    # The sim job queue worker (playbooks/sim-queue.yml, runbooks/sim-queue.md)
+    sim_queue:
+      hosts:
+        dgx-2:
+    # Isaac Sim (RTX sensors, the livestreamed UI; playbooks/isaacsim.yml, runbooks/simulation.md)
+    isaacsim:
+      hosts:
+        dgx-1:
+    # restic rest-server and the server-side prune (playbooks/backups.yml; user decision 2026-11-16, decision 0002)
+    backup_server:
+      hosts:
+        jetson:
     edge:
       hosts:
         pi:

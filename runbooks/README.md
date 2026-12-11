@@ -22,6 +22,7 @@ Operational how-tos (not incidents): [simulation.md](simulation.md) (Isaac Lab a
 [argocd.md](argocd.md) (GitOps: bootstrap, add an app, break-glass, the deploy key and the age key in the cluster),
 [kyverno.md](kyverno.md) (admission policies, Audit → Enforce),
 [mcp-admission.md](mcp-admission.md) (approved MCP servers, DefenseClaw admission, nightly tool drift check),
+[defenseclaw-rescan.md](defenseclaw-rescan.md) (the weekly DefenseClaw LLM rescan: the 30-min watch rescan moved to Sunday 02:00),
 [hardening.md](hardening.md) (Lynis remediation: host hardening, documented exceptions, roll back),
 [edge.md](edge.md) (the `*.nghodki.ai` front door in k3s: kube-vip, CoreDNS, Caddy; adding routes; the cutover),
 [docs-site.md](docs-site.md) (the private docs site on the Dell: build, hosting, updates, roll back, adding a page),
@@ -40,4 +41,5 @@ Operational how-tos (not incidents): [simulation.md](simulation.md) (Isaac Lab a
 [nats.md](nats.md) (NATS in k3s, prepared: 3 servers, JetStream R3, the NATS VIP; the user-present cutover and rollback),
 [ops-agent.md](ops-agent.md) (the ambient ops agent; host access through the read-only `opsro` user and `ops-ro`),
 [memory-guard.md](memory-guard.md) (unified-memory OOM protection on the Sparks: earlyoom and gpu-oom-guard),
-[web-https.md](web-https.md) (the homelab web CA for `*.nghodki.ai`: install on a device, renew).
+[web-https.md](web-https.md) (the homelab web CA for `*.nghodki.ai`: install on a device, renew),
+[dev-tools.md](dev-tools.md) (Claude Code, Codex and Cursor on a Mac through LiteLLM: the installer, its sync agent, keys, the Gatus check).

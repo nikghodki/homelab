@@ -53,6 +53,9 @@ async def cancel_running(client) -> int:
     async for wf in client.list_workflows("ExecutionStatus = 'Running' AND WorkflowType = 'IncidentWorkflow'"):
         await client.get_workflow_handle(wf.id).cancel()
         n += 1
+    # an investigation cut short is not "investigating" any more: back to open, marked as such
+    db.run("UPDATE incidents SET status = 'open', tags = array_append(tags, 'stopped-before-rca'), updated_at = now() "
+           "WHERE replay_run IS NULL AND status = 'investigating'")
     return n
 
 
@@ -94,6 +97,13 @@ def gauges() -> None:
     G_STUCK.set(float(r["oldest"] or 0))
 
 
+def reset_lost_investigations() -> None:
+    """An investigation whose worker died (a rollout, a node) leaves its incident 'investigating': Temporal retries
+    the activity within 30 minutes, so anything quiet for 40 is lost; put it back to open."""
+    db.run("UPDATE incidents SET status = 'open', tags = array_append(tags, 'investigation-lost'), updated_at = now() "
+           "WHERE replay_run IS NULL AND status = 'investigating' AND updated_at < now() - interval '40 minutes'")
+
+
 def release_held_criticals() -> None:
     if notify.in_quiet_hours():
         return
@@ -110,7 +120,7 @@ async def main() -> None:
     start_http_server(9100)
     client = await connect()
     await ensure_schedules(client)
-    acts = [A.notify_incident, A.close_incident, A.send_digest]
+    acts = [A.notify_incident, A.close_incident, A.send_digest, A.recheck_delay, A.still_relevant]
     workers: list[Worker] = []
     tasks: list[asyncio.Task] = []
     last_hb = 0.0
@@ -137,6 +147,7 @@ async def main() -> None:
             gauges()
             if m != "stopped":
                 release_held_criticals()
+                reset_lost_investigations()
         except Exception as e:
             log.warning("gauges: %s", e)
         now = asyncio.get_running_loop().time()

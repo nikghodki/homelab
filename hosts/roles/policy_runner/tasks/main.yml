@@ -1,0 +1,43 @@
+---
+# Build the runner image, then per policy: fetch the export from MLflow (on the controller), build the TensorRT engine
+# here, require the output equivalence check, and run the shadow runner (systemd policy-runner-<name>).
+- name: Folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ policy_runner_root }}"
+    - "{{ policy_runner_root }}/build"
+    - "{{ policy_runner_root }}/policies"
+    - "{{ policy_runner_root }}/config"
+    - "{{ policy_runner_root }}/build/safety/governor"
+
+- name: Build context (the runner and the governor's logic)
+  ansible.posix.synchronize:
+    src: "{{ policy_runner_repo }}/robots/{{ item }}/"
+    dest: "{{ policy_runner_root }}/build/{{ item }}/"
+    delete: true
+    rsync_opts: ["--exclude=__pycache__", "--exclude=tests/", "--exclude=integration/"]
+  loop:
+    - policy_runner
+    - safety/governor/safety_governor
+
+- name: Runner image (Docker's cache makes an unchanged build a no-op)
+  community.docker.docker_image_build:
+    name: "{{ policy_runner_image.split(':') | first }}"
+    tag: "{{ policy_runner_image.split(':') | last }}"
+    path: "{{ policy_runner_root }}/build"
+    dockerfile: policy_runner/Dockerfile
+    rebuild: always
+  register: policy_runner_built
+  when: not ansible_check_mode
+
+- name: Each policy
+  ansible.builtin.include_tasks: policy.yml
+  loop: "{{ policy_runner_policies }}"
+  loop_control:
+    loop_var: policy
+    label: "{{ policy.name }} v{{ policy.version }}"

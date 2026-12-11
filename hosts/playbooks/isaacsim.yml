@@ -1,0 +1,33 @@
+# Isaac Sim stack on dgx-1 (plan P6.3; runbooks/simulation.md "Isaac Sim"): the gate for isaac.nghodki.ai (always on)
+# and the on-demand Isaac Sim, web viewer and smoke check (compose profile isaacsim, not started here), plus the
+# nftables table that keeps Kit's signaling port to loopback. Always --check --diff first.
+- name: Isaac Sim
+  hosts: isaacsim
+  become: true
+  pre_tasks:
+    - name: Load the sign-in secrets (edge origin token) from SOPS
+      community.sops.load_vars:
+        file: "{{ playbook_dir }}/../../secrets/console.enc.yaml"
+        name: console_secrets
+      no_log: true
+  roles:
+    - role: isaacsim_signal_guard
+    - role: compose_stack
+      vars:
+        compose_stack_name: isaacsim
+        compose_stack_src: "{{ playbook_dir }}/../stacks/isaacsim"
+        compose_stack_private_templates:
+          gate: 65532            # Caddy runs as 65532 (compose `user:`)
+        compose_stack_extra_files:
+          - src: "{{ playbook_dir }}/../../robots/sim/isaacsim/sensor_smoke.py"
+            dest: smoke/sensor_smoke.py
+  tasks:
+    - name: The gate refuses requests without the edge origin token
+      ansible.builtin.uri:
+        url: http://192.168.86.44:8211/
+        status_code: 403
+      register: isaacsim_gate
+      until: isaacsim_gate.status == 403
+      retries: 10
+      delay: 3
+      when: not ansible_check_mode

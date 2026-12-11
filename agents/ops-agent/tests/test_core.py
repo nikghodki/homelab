@@ -4,7 +4,7 @@ import json
 import pytest
 
 from ops_agent import correlate, redact, timeutil
-from ops_agent.investigate.own_loop import self_check, to_markdown
+from ops_agent.investigate.own_loop import _looks_empty, self_check, to_markdown
 from ops_agent.playbooks import steps_for
 from ops_agent.tools import hosts
 from ops_agent.tools.gateway import _fmt_logs, _fmt_prom
@@ -47,6 +47,8 @@ def test_k8s_events_filtered():
     assert ev.klass == "container_restart" and ev.incident_key() == "k8s:edge/Pod/edge-caddy-x:container_restart"
     assert correlate.from_k8s_event({**base, "type": "Normal"}) is None
     assert correlate.from_k8s_event({**base, "reason": "Unhealthy", "count": 1}) is None
+    assert correlate.from_k8s_event({**base, "reason": "FailedScheduling", "count": 2}) is None
+    assert correlate.from_k8s_event({**base, "reason": "BackOff", "count": 1}) is None
     assert correlate.from_k8s_event({**base, "reason": "Scheduled"}) is None
 
 
@@ -78,6 +80,9 @@ def test_redaction():
     again, k = redact.redact(out)            # redacted text stays as it is
     assert again == out and k == 0
     assert redact.redact("see docs/secrets-rotation.md:12-20")[1] == 0
+    assert redact.redact("FailedScheduling Pod/ops/ops-portal-767f685b89-b25wz: 0/4 nodes")[1] == 0
+    assert redact.redact("x " + "QwErTyUiOpAsDfGhJkLzXcVbNmQwErTyUiOp" + " y")[1] == 1   # mixed-case letters: a secret
+    assert redact.redact("token " + "tk_" + "a1" * 14 + "b")[0].count("REDACTED") == 1
 
 
 def test_time_window_clamps_to_replay_clock():
@@ -122,3 +127,9 @@ def test_formatters():
                                  "line": json.dumps({"MESSAGE": "Out of memory: Killed process 1", "SYSLOG_IDENTIFIER": "kernel"})}] * 3})
     text, _ = _fmt_logs(logs)
     assert "x3 dgx-1" in text and "kernel: Out of memory" in text
+
+
+def test_placeholder_rca_is_refused():
+    assert _looks_empty({"summary": "placeholder", "root_cause": "placeholder"})
+    assert _looks_empty({"summary": "", "root_cause": ""})
+    assert not _looks_empty({"summary": "The check expects 403 from the Dell's own port", "root_cause": "a check added by #94"})

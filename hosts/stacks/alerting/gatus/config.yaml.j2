@@ -15,6 +15,9 @@ alerting:
 x-web: &web {interval: 1m, conditions: ["[STATUS] < 400"], alerts: [{type: ntfy}]}
 endpoints:
   - {name: model.nghodki.ai (LiteLLM), group: web, url: "http://192.168.86.11/health/liveliness", headers: {Host: model.nghodki.ai}, interval: 1m, conditions: ["[STATUS] == 200"], alerts: [{type: ntfy}]}
+  # The model list the coding tools read (runbooks/dev-tools.md): /v1/models must still list the default model. Key alias
+  # gatus-models: only qwen3.8-27b, only the /v1/models and /models routes (a chat gets 403), so it can't use the model.
+  - {name: model.nghodki.ai lists qwen3.8-27b, group: web, url: "https://192.168.86.11/v1/models", headers: {Host: model.nghodki.ai, Authorization: "Bearer {{ gatus_litellm_models_key }}"}, client: {insecure: true}, interval: 5m, conditions: ["[STATUS] == 200", "[BODY].data[0].id == qwen3.8-27b"], alerts: [{type: ntfy}]}
   - {name: webui.nghodki.ai, group: web, url: "http://192.168.86.11/", headers: {Host: webui.nghodki.ai}, <<: *web}
   # DGXMM and the LiteLLM admin UI are signed in by the front door too: signed out, the door answers 302 to Pocket ID.
   - {name: dgxmanager.nghodki.ai, group: web, url: "https://192.168.86.11/", headers: {Host: dgxmanager.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 1m, conditions: ["[STATUS] == 302"], alerts: [{type: ntfy}]}
@@ -51,6 +54,10 @@ endpoints:
   - {name: mlflow.nghodki.ai, group: ml, url: "https://192.168.86.11/", headers: {Host: mlflow.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 1m, conditions: ["[STATUS] == 302"], alerts: [{type: ntfy}]}
   - {name: MLflow gate refuses direct access, group: ml, url: "http://192.168.86.36:4181/", interval: 5m, conditions: ["[STATUS] == 403"], alerts: [{type: ntfy}]}
   - {name: MLflow job API, group: ml, url: "http://192.168.86.36:5000/health", interval: 1m, conditions: ["[STATUS] == 200", "[BODY] == OK"], alerts: [{type: ntfy}]}
+  # Isaac Sim's gate on dgx-1 (runbooks/simulation.md): always up, Isaac Sim itself is on demand, so only the door and
+  # the gate are watched.
+  - {name: isaac.nghodki.ai, group: sim, url: "https://192.168.86.11/", headers: {Host: isaac.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 5m, conditions: ["[STATUS] == 302"], alerts: [{type: ntfy}]}
+  - {name: Isaac Sim gate refuses direct access, group: sim, url: "http://192.168.86.44:8211/", interval: 5m, conditions: ["[STATUS] == 403"], alerts: [{type: ntfy}]}
   - {name: NATS (TLS), group: bus, url: "tcp://192.168.86.44:4222", interval: 1m, conditions: ["[CONNECTED] == true"], alerts: [{type: ntfy}]}
   - {name: NATS MQTT (picoclaw), group: bus, url: "tcp://192.168.86.44:8883", interval: 1m, conditions: ["[CONNECTED] == true"], alerts: [{type: ntfy}]}
   - {name: Fleet MQTT (Edge Connector), group: defenseclaw, url: "tcp://192.168.86.44:8884", interval: 1m, conditions: ["[CONNECTED] == true"], alerts: [{type: ntfy}]}
@@ -88,8 +95,20 @@ endpoints:
   - {name: DGXMM UI (direct), group: edge, url: "https://192.168.86.11/dgxmm/healthz", headers: {Host: dgxmanager.nghodki.ai}, client: {insecure: true}, interval: 1m, conditions: ["[STATUS] == 200"], alerts: [{type: ntfy}]}
   # DGXMM has no login of its own: the model host must not serve it (308 to dgxmanager.nghodki.ai, which is signed in).
   - {name: DGXMM not on the model host, group: edge, url: "https://192.168.86.11/dgxmm/", headers: {Host: model.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 5m, conditions: ["[STATUS] == 308"], alerts: [{type: ntfy}]}
+  # The ops agent (decision 0013): portal through the front door (signed out: 302 to Pocket ID; /healthz open) and
+  # ops-ingest's health on its fixed ClusterIP (this host is a k3s agent: kube-proxy routes it).
+  - {name: ops-agent.nghodki.ai, group: ops-agent, url: "https://192.168.86.11/", headers: {Host: ops-agent.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 2m, conditions: ["[STATUS] == 302"], alerts: [{type: ntfy}]}
+  - {name: ops-agent portal health, group: ops-agent, url: "https://192.168.86.11/healthz", headers: {Host: ops-agent.nghodki.ai}, client: {insecure: true}, interval: 2m, conditions: ["[STATUS] == 200"], alerts: [{type: ntfy}]}
+  - {name: ops-ingest, group: ops-agent, url: "http://10.43.0.141:8080/healthz", interval: 2m, conditions: ["[STATUS] == 200"], alerts: [{type: ntfy}]}
   - {name: API (VIP), group: edge, url: "https://192.168.86.10:6443/readyz", client: {insecure: true}, interval: 1m, conditions: ["[STATUS] == 401"], alerts: [{type: ntfy}]}
 external-endpoints:
+  # Key ops-agent_ops-agent-heartbeat. ops-worker posts every 5 min while it can reach Temporal and its database
+  # (decision 0013, runbooks/ops-agent.md); success=false with the reason when it can't, nothing at all when it's down.
+  - name: ops-agent heartbeat
+    group: ops-agent
+    token: "{{ gatus_ops_agent_heartbeat_token }}"
+    heartbeat: {interval: 15m}
+    alerts: [{type: ntfy, failure-threshold: 1, description: "the ops agent's worker is silent or unhealthy for 15 min"}]
   # Key observe_alert-pipeline-heartbeat (Alertmanager posts to /api/v1/endpoints/<key>/external?success=true).
   - name: alert pipeline heartbeat
     group: observe

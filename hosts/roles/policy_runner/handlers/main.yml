@@ -1,0 +1,9 @@
+---
+- name: Restart the policy runners
+  ansible.builtin.systemd_service:
+    name: "policy-runner-{{ item.name }}"
+    state: restarted
+    daemon_reload: true
+  loop: "{{ policy_runner_policies }}"
+  loop_control: {label: "{{ item.name }}"}
+  when: not ansible_check_mode

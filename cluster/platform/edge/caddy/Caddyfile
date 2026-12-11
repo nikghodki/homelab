@@ -266,6 +266,14 @@
 		import signed_in 192.168.86.36:4181 admins
 	}
 
+	# Isaac Sim's livestreamed UI (dgx-1 isaacsim stack, on demand; runbooks/simulation.md): its gate on :8211, which
+	# passes the WebRTC signaling WebSocket (/sign_in) to Kit and the rest to NVIDIA's web viewer. The video itself
+	# goes from the browser to dgx-1 over UDP, not through here, so the stream works on the LAN only.
+	@isaac host isaac.nghodki.ai
+	handle @isaac {
+		import signed_in 192.168.86.44:8211 admins
+	}
+
 	# Temporal Web UI (dgx-2 jobs stack), Pocket ID sign-in. Its session cookies are Secure, so http is redirected.
 	@temporal host temporal.nghodki.ai
 	handle @temporal {
@@ -301,7 +309,9 @@
 				health_interval 5s
 				health_timeout 3s
 				fail_duration 10s
-				header_up Host {upstream_hostport}
+				# No `header_up Host {upstream_hostport}` here: LiteLLM builds UI redirects (e.g. /ui -> /ui/)
+				# from the request's Host header, and rewriting it to the upstream address sent the browser a
+				# 307 to the unreachable cluster IP. Let the public Host pass through instead.
 				header_up X-Real-IP {remote_host}
 				header_up X-Forwarded-For {remote_host}
 				header_up Cookie "_edge_auth[^;]*(;\s*)?" ""
@@ -371,6 +381,32 @@
 				read_timeout 30m
 				write_timeout 30m
 			}
+		}
+	}
+
+	# Project NOMAD (Command Center): host Docker stack on dgx-1 (/opt/project-nomad, runbooks/nomad.md).
+	# No login of its own, so it's behind the front-door sign-in (edge-auth / Pocket ID, admins); the backend
+	# is the token gate on dgx-1's LAN IP that refuses anything without the front door's X-Edge-Origin token.
+	@nomad host nomad.nghodki.ai
+	handle @nomad {
+		import signed_in 192.168.86.44:8080 admins
+	}
+
+	# The ops agent's portal (decision 0013, runbooks/ops-agent.md), in k3s on its fixed ClusterIP. Signed in (admins).
+	# Without a session only /healthz (Gatus) and /ntfy-action/* (ntfy's Snooze/Dismiss buttons: a random per-message
+	# token for one incident, and they can only make the agent quieter, never approve anything; Q9).
+	@opsagent host ops-agent.nghodki.ai
+	handle @opsagent {
+		@opsagent_machine path /healthz /ntfy-action/*
+		handle @opsagent_machine {
+			@plain protocol http
+			redir @plain https://{host}{uri} 308
+			reverse_proxy 10.43.0.140:8080 {
+				header_up X-Edge-Origin {env.EDGE_ORIGIN_TOKEN}
+			}
+		}
+		handle {
+			import signed_in 10.43.0.140:8080 admins
 		}
 	}
 

@@ -9,7 +9,12 @@ MlflowLogWriter as its logger instead of TensorBoard:
 - metrics at every iteration: everything RSL-RL writes (Train/mean_reward, Train/mean_episode_length, Loss/*,
   Policy/mean_std, Perf/total_fps = environment steps/s, Perf/collection_time, Perf/learning_time, Episode/*);
 - at the end: final/* (iterations, timesteps, wall time, median and last steps/s, mean reward and episode length),
-  the final checkpoint as `checkpoint/model_<it>.pt` and Isaac Lab's dumped `params/*.yaml`.
+  the final checkpoint as `checkpoint/model_<it>.pt`, Isaac Lab's dumped `params/*.yaml` and, when the run records
+  video (`--video`), the clips as `video/clip_*.mp4`.
+
+Video: the kit-less image has no Kit visualizer, so `--video` without `--viz` gets `--viz newton` added (the Newton GL
+visualizer, rendered offscreen with EGL; the compose service sets PYGLET_HEADLESS and the `graphics` driver
+capability).
 
 TensorBoard event files are still written to the run's log dir (MlflowLogWriter is also a SummaryWriter). Isaac Lab
 3.0's own `logger` setting only knows tensorboard/wandb/neptune; RSL-RL 5.5 accepts any LogWriter class, so this
@@ -181,6 +186,14 @@ def _make_writer_class():
             params_dir = os.path.join(self.log_dir, "params")
             if os.path.isdir(params_dir):
                 _call("log_artifacts", lambda: _State.mlflow.log_artifacts(params_dir, artifact_path="params"))
+            video_dir = os.path.join(self.log_dir, "videos", "train")
+            if os.path.isdir(video_dir):
+                clips = sorted(f for f in os.listdir(video_dir) if f.endswith(".mp4"))
+                for clip in clips:
+                    path = os.path.join(video_dir, clip)
+                    _call("log_artifact", lambda: _State.mlflow.log_artifact(path, artifact_path="video"))
+                if clips:
+                    print(f"mlflow: {len(clips)} video clips logged", flush=True)
             _call("end_run", lambda: _State.mlflow.end_run("FINISHED"))
             print(f"mlflow: run {_State.run_id} finished", flush=True)
             self.close()
@@ -224,8 +237,15 @@ def _on_sigterm(signum, _frame):
     raise KeyboardInterrupt(f"signal {signum}")
 
 
+def _with_video_viz(argv):
+    """`--video` without `--viz` would pick the Kit visualizer, which needs Isaac Sim: use Newton's instead."""
+    if "--video" in argv and _arg(argv, "--viz") is None:
+        return [*argv, "--viz", "newton"]
+    return argv
+
+
 def main() -> int:
-    _State.argv = sys.argv[1:]
+    _State.argv = _with_video_viz(sys.argv[1:])
     signal.signal(signal.SIGTERM, _on_sigterm)
     if os.environ.get("MLFLOW_TRACKING_URI"):
         try:

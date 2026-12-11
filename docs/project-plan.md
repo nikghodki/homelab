@@ -133,10 +133,13 @@ The docs site's Status page (`docs-site/content/docs/decisions/status.md`) mirro
 | ID | Status | Notes |
 |---|---|---|
 | P6.2 | ✅ | Isaac Lab 3.0.0 headless on dgx-2 (#48) |
-| P6.3 | ⏸️ | Isaac Sim 6.2.0 arm64 image exists; not tested |
-| P6.4 | ✅ | MuJoCo Playground 0.2.0 on dgx-2 (#48) |
-| P6.5 | ✅ | MLflow on dgx-2 behind sign-in (#52, #95); Isaac Lab and MuJoCo runs log to it (#66). A policy video is still to do |
-| P6.1, P6.6–P6.12 | ⬜ | |
+| P6.3 | 🔄 | Isaac Sim 6.2.0 on dgx-1: headless RTX camera + LiDAR check passes; WebRTC livestream at https://isaac.nghodki.ai (sign-in, LAN). Left: our robot in the scene |
+| P6.4 | ✅ | MuJoCo Playground 0.2.0 on dgx-2 (#48); Playground 1.1.0 (MuJoCo Warp + PyTorch, arm manipulation) next to it |
+| P6.5 | ✅ | MLflow on dgx-2 behind sign-in (#52, #95); Isaac Lab and MuJoCo runs log to it (#66), with policy videos (`video/*.mp4`, EGL on the GB10) |
+| P6.6 | 🔄 | Temporal job queue on dgx-2 (runbooks/sim-queue.md): `simq submit` → wait for memory → train → evaluate → register in MLflow, one job at a time. Left: `jobs.submit` MCP tool with approval, DGXMM budget, PR |
+| P6.8 | 🔄 | Export → TensorRT on the Jetson → output equivalence (2.4e-6) → ROS 2 shadow runner, for Playground 1.x policies (runbooks/sim2real.md). Left: ONNX Runtime on the Pi, the P6.7 navigation policy, `robots/policies/<name>.yaml` |
+| P6.9 | 🔄 | Shadow-mode gate only: the runner publishes under `/policy/<name>/`, never actuator topics. Left: on blocks, canary, live |
+| P6.1, P6.7, P6.10–P6.12 | ⬜ | |
 
 ### Still to do from the DGXMM/LiteLLM session list
 - Done 2026-11-15: P0.14, P0.7 dead routes, P2.4, P2.6 (LiteLLM), P1.11 judge, the skill-scanner judge on both Jetson
@@ -271,7 +274,7 @@ traced.
 |---|---|---|---|---|
 | P6.1 | Robot description: measure the Pi robot (dimensions, masses, wheels, sensor poses); one source in `robots/models/` converted to URDF, MJCF and USD; LiDAR and camera sensor models | — | 3 | The same scripted drive gives matching paths in both simulators and close to a real rosbag |
 | P6.2 | Isaac Lab 3.0 on dgx-2 (uv, aarch64 path, headless Newton), as a pinned container | P2.7 | 1.5 | Cartpole and a wheeled-robot example train headless; memory within budget |
-| P6.3 | Isaac Sim (a version Isaac Lab 3.0 supports) on dgx-2 for RTX camera/LiDAR rendering; headless | P6.2 | 1.5 | A camera and LiDAR render of the robot scene is saved; GB10 support confirmed |
+| P6.3 | Isaac Sim (a version Isaac Lab 3.0 supports) on dgx-1 for RTX camera/LiDAR rendering; headless | P6.2 | 1.5 | A camera and LiDAR render of the robot scene is saved; GB10 support confirmed |
 | P6.4 | MuJoCo + MuJoCo Playground (MJX) or MuJoCo Warp on dgx-2, pinned container | P2.7 | 1 | A Playground locomotion example trains on the GB10 GPU |
 | P6.5 | MLflow on dgx-2 (CNPG Postgres + SeaweedFS artifacts), behind sign-in | P3.7 | 1 | A training run logs metrics, a video and a model version |
 | P6.6 | Sim jobs in the GPU queue with memory footprints; DGXMM budget covers them; `jobs.submit` MCP tool in LiteLLM (approval required); Temporal workflow train → eval → export → register → PR | P4.2, P4.7, P6.5 | 2.5 | A job submitted by the robot-learning agent waits for approval, runs within the budget and opens a PR |

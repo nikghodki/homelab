@@ -4,7 +4,8 @@ Uses Playground's own PPO hyperparameters for the environment and only shortens 
 Prints environment steps/s at every evaluation and at the end.
 
 If MLFLOW_TRACKING_URI is set (and mlflow is installed), the run is also logged to MLflow: parameters, the eval
-metrics and steps/s at every evaluation, the summary, and the final policy parameters as an artifact. Experiment:
+metrics and steps/s at every evaluation, the summary, the final policy parameters as an artifact and, unless
+--video-steps is 0, a video of the trained policy (video/policy.mp4, rendered offscreen with EGL). Experiment:
 MLFLOW_EXPERIMENT_NAME, default "sim-mujoco". A logging failure never stops training. runbooks/mlflow.md.
 """
 
@@ -68,11 +69,44 @@ class Tracker:
                 self.mlflow.log_artifact(path, artifact_path="policy")
         self._call("log_artifact", go)
 
+    def video(self, path):
+        self._call("log_artifact", lambda: self.mlflow.log_artifact(path, artifact_path="video"))
+
     def summary(self, summary):
         self._call("log_dict", lambda: self.mlflow.log_dict(summary, "summary.json"))
 
     def end(self, status="FINISHED"):
         self._call("end_run", lambda: self.mlflow.end_run(status=status))
+
+
+def record_video(env, make_inference_fn, params, steps, seed, path, width=640, height=480):
+    """Roll the trained (deterministic) policy out for up to `steps` control steps and write an MP4.
+
+    MuJoCo renders offscreen through EGL on the GPU (MUJOCO_GL=egl, NVIDIA_DRIVER_CAPABILITIES with `graphics`).
+    The encoder is imageio-ffmpeg's static ffmpeg. Returns the number of frames written.
+    """
+    import imageio_ffmpeg
+    import mediapy
+
+    mediapy.set_ffmpeg(imageio_ffmpeg.get_ffmpeg_exe())
+    policy = jax.jit(make_inference_fn(params, deterministic=True))
+    reset, step = jax.jit(env.reset), jax.jit(env.step)
+    rng = jax.random.PRNGKey(seed)
+    state = reset(rng)
+    rollout = [state]
+    for _ in range(steps):
+        rng, key = jax.random.split(rng)
+        action, _ = policy(state.obs, key)
+        state = step(state, action)
+        rollout.append(state)
+        if bool(state.done):
+            break
+    try:
+        frames = env.render(rollout, height=height, width=width, camera="track")
+    except Exception:  # noqa: BLE001 -- not every environment has a "track" camera
+        frames = env.render(rollout, height=height, width=width)
+    mediapy.write_video(path, frames, fps=round(1.0 / env.dt))
+    return len(frames)
 
 
 def _scalar(v):
@@ -92,6 +126,8 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--impl", choices=["jax", "warp"], default=None,
                     help="MJX backend; default is the environment's own (Go1: warp)")
+    ap.add_argument("--video-steps", type=int, default=500,
+                    help="control steps of the trained policy to record as video/policy.mp4; 0 = no video")
     args = ap.parse_args()
 
     print("jax", jax.__version__, "devices", jax.devices(), flush=True)
@@ -142,7 +178,7 @@ def main() -> None:
         tracker.metrics({**{k: v for k, v in metrics.items() if k.startswith("eval/")}, **extra}, step)
 
     try:
-        _, policy_params, _ = ppo.train(
+        make_inference_fn, policy_params, _ = ppo.train(
             environment=env,
             eval_env=eval_env,
             wrap_env_fn=wrapper.wrap_for_brax_training,
@@ -173,6 +209,20 @@ def main() -> None:
     }
     print(json.dumps(summary), flush=True)
     tracker.metrics({f"final/{k}": v for k, v in summary.items() if k not in ("env", "impl") and v is not None}, s1)
+    if args.video_steps > 0:
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                path = os.path.join(d, "policy.mp4")
+                n = record_video(eval_env, make_inference_fn, policy_params, args.video_steps, args.seed, path)
+                summary["video_frames"] = n
+                print(f"video: {n} frames -> video/policy.mp4", flush=True)
+                tracker.video(path)
+                keep = os.environ.get("SIM_VIDEO_DIR")
+                if keep:
+                    import shutil
+                    shutil.copy(path, os.path.join(keep, f"{args.env}-{args.seed}.mp4"))
+        except Exception as e:  # noqa: BLE001 -- a video failure never fails the run
+            print(f"video: failed ({type(e).__name__}: {e})", flush=True)
     tracker.summary(summary)
     tracker.policy(policy_params)
     tracker.end()

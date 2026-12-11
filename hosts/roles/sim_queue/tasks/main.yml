@@ -1,0 +1,100 @@
+---
+# The sim job queue worker (runbooks/sim-queue.md): a venv with the pinned Temporal SDK, a copy of the sim stack and
+# robots/sim, the worker's mTLS certificate, and the systemd unit simq-worker. Re-run after changing robots/sim.
+- name: Folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ sim_queue_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ sim_queue_root }}", owner: "{{ sim_queue_user }}", mode: "0755"}
+    - {path: "{{ sim_queue_root }}/repo/hosts/stacks", owner: "{{ sim_queue_user }}", mode: "0755"}
+    - {path: "{{ sim_queue_root }}/repo/robots", owner: "{{ sim_queue_user }}", mode: "0755"}
+    - {path: "{{ sim_queue_root }}/logs", owner: "{{ sim_queue_user }}", mode: "0750"}
+    - {path: "{{ sim_queue_etc }}", owner: root, mode: "0750"}
+  loop_control: {label: "{{ item.path }}"}
+
+# The jobs build their images from these folders (compose `build:` contexts are relative to the compose file).
+- name: The sim stack and robots/sim, as in this checkout
+  ansible.posix.synchronize:
+    src: "{{ sim_queue_repo }}/{{ item }}/"
+    dest: "{{ sim_queue_root }}/repo/{{ item }}/"
+    delete: true
+    rsync_opts:
+      - "--exclude=__pycache__"
+      - "--exclude=tests/"
+      - "--chown={{ sim_queue_user }}:{{ sim_queue_user }}"
+  loop:
+    - hosts/stacks/sim
+    - robots/sim
+  notify: Restart the sim queue worker
+
+- name: Virtualenv with the pinned requirements (hashes required)
+  ansible.builtin.pip:
+    requirements: "{{ sim_queue_root }}/repo/robots/sim/queue/requirements.txt"
+    virtualenv: "{{ sim_queue_root }}/venv"
+    virtualenv_command: python3 -m venv
+    extra_args: --require-hashes --no-deps
+  become: true
+  become_user: "{{ sim_queue_user }}"
+  notify: Restart the sim queue worker
+
+- name: Temporal CA and the worker's certificate
+  ansible.builtin.copy:
+    src: "{{ sim_queue_pki }}/{{ item }}"
+    dest: "{{ sim_queue_etc }}/{{ item }}"
+    owner: root
+    group: "{{ sim_queue_user }}"
+    mode: "0640"
+  loop: [ca.crt, sim-worker.crt]
+  notify: Restart the sim queue worker
+
+- name: The worker's key (SOPS pki_temporal_sim_worker_key)
+  ansible.builtin.copy:
+    content: "{{ pki_secrets.pki_temporal_sim_worker_key }}"
+    dest: "{{ sim_queue_etc }}/sim-worker.key"
+    owner: "{{ sim_queue_user }}"
+    group: "{{ sim_queue_user }}"
+    mode: "0600"
+  no_log: true
+  notify: Restart the sim queue worker
+
+- name: Settings
+  ansible.builtin.template:
+    src: simq.env.j2
+    dest: "{{ sim_queue_etc }}/simq.env"
+    owner: root
+    group: "{{ sim_queue_user }}"
+    mode: "0640"
+  notify: Restart the sim queue worker
+
+- name: The simq command
+  ansible.builtin.template:
+    src: simq.sh.j2
+    dest: /usr/local/bin/simq
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Unit
+  ansible.builtin.template:
+    src: simq-worker.service.j2
+    dest: /etc/systemd/system/simq-worker.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart the sim queue worker
+
+- name: Flush handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: The worker is enabled and running
+  ansible.builtin.systemd_service:
+    name: simq-worker.service
+    enabled: true
+    state: started
+  when: not ansible_check_mode

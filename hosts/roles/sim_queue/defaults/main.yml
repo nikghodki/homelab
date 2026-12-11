@@ -1,0 +1,11 @@
+---
+# The sim job queue worker on dgx-2 (plan P6.6; runbooks/sim-queue.md). It runs as the host's admin user, which is in
+# the docker group: it starts the sim jobs (robots/sim/measure.sh -> docker compose run) like a person at the shell.
+sim_queue_user: "{{ ansible_user }}"
+sim_queue_root: /srv/simq                  # venv/, repo/ (hosts/stacks/sim + robots/sim), logs/
+sim_queue_etc: /etc/homelab/simq           # certificate, key and settings, readable by the worker's user only
+sim_queue_reserve_gib: 18                  # dgx-2's services keep this (plan P2.7: 15-23 GiB); a job starts above reserve + footprint
+sim_queue_watchdog_gib: 8                  # measure.sh stops a running job below this MemAvailable
+sim_queue_temporal: 192.168.86.36:7233
+sim_queue_repo: "{{ playbook_dir }}/../.."                      # this checkout
+sim_queue_pki: "{{ playbook_dir }}/../files/pki/temporal"       # ca.crt and sim-worker.crt (public)

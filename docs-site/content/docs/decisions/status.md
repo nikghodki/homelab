@@ -92,8 +92,9 @@ and Hermes motion only through it, #73, #87; the on-blocks test needs **you**) �
 
 ## Phase 6 (simulation and robot learning)
 
-P6.2 ✅ (Isaac Lab) · P6.3 ⏸️ (Isaac Sim image exists, untested) · P6.4 ✅ (MuJoCo Playground) · P6.5 ✅ (MLflow, #52,
-#66; policy videos still to do) · P6.1, P6.6–P6.12 ⬜.
+P6.2 ✅ (Isaac Lab) · P6.3 🔄 (Isaac Sim on dgx-1: RTX camera/LiDAR check passes, WebRTC livestream up) · P6.4 ✅ (MuJoCo Playground) · P6.5 ✅ (MLflow, #52,
+#66, policy videos) · P6.6 🔄 (Temporal job queue: train → eval → register) · P6.8 🔄 (export → TensorRT on the Jetson → equivalence → ROS 2 shadow runner) · P6.9 🔄 (shadow mode) ·
+P6.1, P6.7, P6.10–P6.12 ⬜.
 
 ## Waiting on the user
 

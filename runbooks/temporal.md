@@ -62,8 +62,10 @@ client may do follows from its certificate:
 | admin-tools (`temporal` CLI, the playbook's namespace tasks) | `admin-tools.crt` | system admin |
 | Web UI (admins only, through Pocket ID) | `ui.crt` | system admin |
 | Ops agent (`cluster/apps/ops`) | `ops-agent.crt` | writer on namespace `ops-agent` only |
+| Sim job queue worker and `simq` (dgx-2, [sim-queue.md](sim-queue.md)) | `sim-worker.crt` | writer on namespace `sim` only |
 
-Namespaces (created by the playbook if missing): `homelab` (7 days), `ops-agent` (30 days).
+Namespaces (created by the playbook if missing): `homelab` (7 days), `ops-agent` (30 days), `sim` (30 days, the sim
+job queue).
 
 Checked on 2026-11-16 from dgx-1 with the admin-tools image: plain gRPC → "The server requires TLS"; TLS without a
 certificate and with a self-signed `system:admin` certificate → "requires client certificates (mTLS)"; with

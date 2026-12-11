@@ -164,6 +164,7 @@ nav:
       - Services:
           - services/index.md
           - services/litellm.md
+          - services/ops-agent.md
           - services/open-webui.md
           - services/nats.md
           - services/fleet-broker.md
@@ -183,6 +184,7 @@ nav:
           - agents/hermes.md
           - agents/picoclaw.md
           - agents/model-plane.md
+          - agents/coding-tools.md
           - agents/cards-and-tools.md
           - agents/openbot.md
       - Robotics and simulation:

@@ -49,9 +49,10 @@ when one Spark is down. Its memory is tight; treat every new process here as a b
 | `k3s.service` | etcd-only server + kubelet (`disable-apiserver` etc.) | 192.168.86.211:2379, *:10250, *:6443 (k3s supervisor, not a full API server) |
 | `otelcol-contrib`, `fleet-metrics`, `tailscaled`, `docker` | standard | 9109 |
 | `nvidia-cdi-refresh` drop-in | CSV mode and retry (role `jetson_cdi`) | — |
+| container `backup-rest-server-1` | the fleet's restic rest-server (decision 0002, [Backup server](../services/backup-server.md)): host network, 256m; repositories on the 500 GB `/srv/homelab-backup` (loop image `/var/lib/homelab-backup.img`); `backup-server-guard.service` lets only fleet hosts in | *:8000 (TLS, fleet LAN sources only) |
 
 Timers: `cisco-aibom.timer` at 01:30 (`roboclaw` only; the Hermes checkouts are copied to dgx-2 and scanned there, its images too, by digest), `lynis-audit`,
-`homelab-backup`.
+`homelab-backup`, `homelab-backup-prune` (daily 05:30, 3 days kept, every host's repository).
 
 ## Memory
 
@@ -72,7 +73,8 @@ ros2-kilted topic hz /scan                       # ROS CLI inside the router con
 ## Gotchas
 
 - `/usr/bin/node` is gone since the JetPack 7 reflash. The second profile's MCP server uses Hermes' bundled Node.
-- Hermes' main profile `api_server` listens on all interfaces (0.0.0.0:8642), so it is reachable on the LAN.
+- Hermes' main profile `api_server` listens on all interfaces (0.0.0.0:8642); since 2026-11-17 the nftables table
+  `hermes_api_guard` admits only loopback and dgx-1 (Open WebUI's Hermes model; `runbooks/open-webui.md`, "Hermes").
 - The Jetson is on Wi-Fi and is an etcd member. A Wi-Fi drop takes it out of quorum until it reconnects (decision 0005).
 - `ros2-kilted` only works while the router container runs.
 - The tegra kernel has no iptables `NFLOG` target and no `physdev` match (not even as modules). k3s's network policy

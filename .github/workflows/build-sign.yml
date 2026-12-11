@@ -20,6 +20,7 @@ on:
       - agents/ops-agent/pyproject.toml
       - agents/ops-agent/requirements.txt
       - agents/ops-agent/ops_agent/**
+      - cluster/apps/open-webui/image/**
   workflow_dispatch:
 
 permissions: {}
@@ -54,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [mlflow, ros-zenoh, ops-agent]
+        image: [mlflow, ros-zenoh, ops-agent, open-webui]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,11 +87,14 @@ jobs:
           FILE: ${{ steps.spec.outputs.file }}
           IMAGE: ${{ steps.spec.outputs.image }}
           TAGS: ${{ steps.spec.outputs.tags }}
+          SPEC_PLATFORMS: ${{ steps.spec.outputs.platforms }}
         run: |
+          # An image may build fewer platforms than PLATFORMS (image-spec.sh `platforms=`; open-webui: arm64 only)
+          platforms="${SPEC_PLATFORMS:-$PLATFORMS}"
           tag_args=(); IFS=, read -ra tags <<< "$TAGS"; for t in "${tags[@]}"; do tag_args+=(--tag "$t"); done
           # BuildKit SPDX SBOM and provenance per platform go inside the image index (so the signature covers them).
           # Layer cache in the registry (`:buildcache`, written only from here): unchanged layers aren't rebuilt.
-          docker buildx build "$CONTEXT" --file "$FILE" --platform "$PLATFORMS" --push "${tag_args[@]}" \
+          docker buildx build "$CONTEXT" --file "$FILE" --platform "$platforms" --push "${tag_args[@]}" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --sbom=true --provenance=mode=max \
@@ -103,6 +107,7 @@ jobs:
       - name: Sign (keyless) and attest the SBOM
         env:
           REF: ${{ steps.spec.outputs.image }}@${{ steps.build.outputs.digest }}
+          SPEC_PLATFORMS: ${{ steps.spec.outputs.platforms }}
         run: |
           # Fulcio/Rekor answer 5xx now and then; cosign itself retries only twice.
           retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed; retrying in $((i * 20)) s"; sleep $((i * 20)); done; return 1; }
@@ -110,7 +115,10 @@ jobs:
           # The full BuildKit SBOM (with every file) stays in the signed index. The cosign attestation is the arm64
           # SBOM at package level: Rekor refuses entries over ~32 MB, and the ROS image's full SPDX is ~28 MB
           # (~38 MB as a DSSE envelope); without the file list it is ~3 MB.
-          docker buildx imagetools inspect "$REF" --format '{{ json (index .SBOM "linux/arm64").SPDX }}' > sbom-full.spdx.json
+          # A multi-platform index has one SBOM per platform; a single-platform image (open-webui) has just one.
+          if [[ "${SPEC_PLATFORMS:-$PLATFORMS}" == *,* ]]; then sbom='{{ json (index .SBOM "linux/arm64").SPDX }}'
+          else sbom='{{ json .SBOM.SPDX }}'; fi
+          docker buildx imagetools inspect "$REF" --format "$sbom" > sbom-full.spdx.json
           test -s sbom-full.spdx.json && [ "$(head -c 4 sbom-full.spdx.json)" != "null" ]
           jq -c 'del(.files) | .packages |= map(del(.hasFiles))
             | .relationships |= map(select((.spdxElementId | startswith("SPDXRef-File-") | not)
@@ -122,6 +130,7 @@ jobs:
           REF: ${{ steps.spec.outputs.image }}@${{ steps.build.outputs.digest }}
           TAGS: ${{ steps.spec.outputs.tags }}
           IMAGE: ${{ matrix.image }}
+          SPEC_PLATFORMS: ${{ steps.spec.outputs.platforms }}
         run: |
           # cosign v3 stores a Sigstore bundle; its JSON/text output carries no certificate fields, so the proof is
           # the exit status with the exact identity, and a refusal for a different one.
@@ -136,7 +145,7 @@ jobs:
             --certificate-identity "$CERT_IDENTITY" --certificate-oidc-issuer "$CERT_ISSUER" > /dev/null
           {
             echo "### $IMAGE"
-            echo "- \`$REF\` ($PLATFORMS)"
+            echo "- \`$REF\` (${SPEC_PLATFORMS:-$PLATFORMS})"
             echo "- tags: \`$TAGS\`"
             echo "- \`cosign verify\`: ok for identity \`$CERT_IDENTITY\`, issuer \`$CERT_ISSUER\`"
             echo "- \`cosign verify\` with \`...@refs/heads/not-main\`: refused"

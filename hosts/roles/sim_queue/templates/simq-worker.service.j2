@@ -1,0 +1,21 @@
+# Managed by homelab Ansible (role sim_queue). runbooks/sim-queue.md
+[Unit]
+Description=Sim job queue worker (Temporal namespace sim, task queue sim-dgx-2)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User={{ sim_queue_user }}
+Group={{ sim_queue_user }}
+SupplementaryGroups=docker
+EnvironmentFile={{ sim_queue_etc }}/simq.env
+WorkingDirectory={{ sim_queue_root }}
+ExecStart={{ sim_queue_root }}/venv/bin/python -m simq.worker
+Restart=on-failure
+RestartSec=30
+# On stop the worker cancels a running job's activity, which stops its container (docker stop -t 10).
+TimeoutStopSec=60
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
