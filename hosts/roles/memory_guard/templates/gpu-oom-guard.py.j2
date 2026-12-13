@@ -7,9 +7,11 @@ the process's cgroup or RSS, so neither Docker limits nor the kernel/earlyoom
 victim choice find it (earlyoom would pick k3s pods first: kubelet gives them
 oom_score_adj 999). nvidia-smi does attribute it per host PID.
 
-Below TERM_BELOW_MIB (DGXMM's 8 GiB safety margin) the largest GPU user gets
-SIGTERM, so an engine can exit cleanly; if it is still alive after GRACE_S and
-memory is still short, or MemAvailable falls below KILL_BELOW_MIB, it gets SIGKILL.
+Below TERM_BELOW_MIB the largest GPU user gets SIGTERM, so an engine can exit
+cleanly; if it is still alive after GRACE_S and memory is still short, or
+MemAvailable falls below KILL_BELOW_MIB, it gets SIGKILL. DGXMM no longer keeps
+its own margin above this line (removed 2026-12-12), so this is the effective
+floor for every GPU user on the host.
 
 Every PROTECT_EVERY_S it also lowers oom_score_adj to PROTECT_ADJ for the processes
 named in PROTECT (k3s, containerd, Tailscale, kube-vip, Caddy, CoreDNS...), so neither

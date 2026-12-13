@@ -30,16 +30,17 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "{{ $labels.host_name }} has under 2 GB free memory"
-      # GB10 (unified memory): the GPU allocates from system RAM. DGXMM plans with 8 GiB safety + 4 GiB OS reserve, so
-      # under 12 GiB MemAvailable a model or a growing service has eaten the margin. Warns before the memory guards act
-      # (earlyoom SIGTERM at 8 GiB, gpu-oom-guard at 6 GiB; roles/memory_guard, runbooks/memory-guard.md). MemAvailable
-      # from the host collector (system.linux.memory.available).
+      # GB10 (unified memory): the GPU allocates from system RAM. DGXMM plans models against free memory (its 8 GiB
+      # safety margin was removed 2026-12-12; it keeps a 4 GiB OS reserve), so a model can legitimately sit low: under
+      # 9 GiB MemAvailable something has come within 1 GiB of the gpu-oom-guard's SIGTERM line. Warns before the memory
+      # guards act (gpu-oom-guard SIGTERM at 8 GiB, SIGKILL at 6; earlyoom at 4.9 GiB; roles/memory_guard,
+      # runbooks/memory-guard.md). MemAvailable from the host collector (system.linux.memory.available).
       - alert: FleetMemoryLow
-        expr: system_linux_memory_available_bytes{fleet_host=~"dgx-.*"} < 12 * 2^30
+        expr: system_linux_memory_available_bytes{fleet_host=~"dgx-.*"} < 9 * 2^30
         for: 5m
         labels: {severity: warning, hardware: gb10}
         annotations:
-          summary: "{{ $labels.fleet_host }} has {{ $value | humanize1024 }}B MemAvailable, under the 12 GiB model margin (the OOM guards act at 8 and 6 GiB)"
+          summary: "{{ $labels.fleet_host }} has {{ $value | humanize1024 }}B MemAvailable, within 1 GiB of the 8 GiB guard line (gpu-oom-guard acts at 8 and 6 GiB)"
       # Gatus' "<host> ssh" check failing, as an alert that never pushes (Gatus pushes it itself). Only here so
       # Alertmanager can inhibit FleetHostSilent for the same host (alertmanager.yml.j2).
       - alert: GatusHostDown

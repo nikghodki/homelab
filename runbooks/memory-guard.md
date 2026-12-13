@@ -13,10 +13,10 @@ killer and earlyoom therefore either do nothing or kill the wrong process.
 
 `roles/memory_guard` (applied by `playbooks/gpu.yml`) installs:
 
-- `gpu-oom-guard`: when MemAvailable drops below 8 GiB (DGXMM's safety
-  margin), sends SIGTERM to the process nvidia-smi says holds the most GPU
-  memory; SIGKILL if it is still alive 20 s later with memory still short, or at
-  once below 6 GiB; then waits 15 s. Every 30 s it also lowers `oom_score_adj` to
+- `gpu-oom-guard`: when MemAvailable drops below 8 GiB, sends SIGTERM to the
+  process nvidia-smi says holds the most GPU memory; SIGKILL if it is still
+  alive 20 s later with memory still short, or at once below 6 GiB; then waits
+  15 s. Every 30 s it also lowers `oom_score_adj` to
   -900 for k3s-server/agent, containerd, dockerd, tailscaled, kube-vip, Caddy
   and CoreDNS, so neither earlyoom nor the kernel picks them. Command lines in
   its log have key/token/secret/password values removed.
@@ -32,13 +32,14 @@ killer and earlyoom therefore either do nothing or kill the wrong process.
   is what makes that hold). The lists are in
   `roles/memory_guard/defaults/main.yml` (names as in `/proc/<pid>/comm`).
 
-The order as memory runs out: vmalert `FleetMemoryLow` warns at 12 GiB
+The order as memory runs out: vmalert `FleetMemoryLow` warns at 9 GiB
 MemAvailable, the guard asks the largest GPU user to stop at 8 GiB and kills it
 at 6 GiB, earlyoom acts at 4.9 GiB.
 
-DGXMM keeps its own 8 GiB margin plus 4 GiB OS reserve, so models it places
-never get near the 8 GiB line; the guard is for things outside DGXMM
-(benchmarks, ad-hoc containers) and for estimates that turn out wrong.
+DGXMM's own 8 GiB safety margin was removed on 2026-12-12 (it plans models
+against free memory, keeping only a 4 GiB OS reserve), so the guard's lines are
+the effective floor for every GPU user: a DGXMM-placed model that grows into
+them is killed like a benchmark, an ad-hoc container or a wrong estimate.
 
 Check it: `journalctl -u gpu-oom-guard -u earlyoom --since today`, and the
 effective lists with `ps -o args= -C earlyoom`. A dry run that shows which
