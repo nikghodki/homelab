@@ -132,19 +132,21 @@ cd ~/homelab && sops -d --extract '["litellm_master_key"]' secrets/litellm.enc.y
 | `picoclaw_pi_litellm_key`, `defenseclaw_jetson_judge_litellm_key`, `cisco_aibom_litellm_key`, `ops_agent_litellm_key`, `ops_agent_eval_litellm_key` | values of those virtual keys (so they can be redeployed) |
 
 Virtual keys with limits (the on-demand routes are registered without a price, so spend stays 0 and `max_budget` is a
-backstop only; the rate limits are what bound a scanner):
+backstop only; the rate limits are what bound a scanner). Since 2026-12-13 the fleet consumers call the alias
+`default` (the fleet-default model DGXMM tracks; [decision 0012](../decisions/0012-default-model.md), updated):
+their keys are scoped to `default` plus whatever they still pin by name.
 
 | Alias | Models | Limits | Used by |
 |---|---|---|---|
-| `picoclaw-pi` | `qwen3.8-27b` | — | picoclaw on the Pi (`/etc/picoclaw/picoclaw.env`, `.security.yml` entry `dgx-qwen`); rotated 2026-11-15 |
-| `defenseclaw-dgx1` | `qwen3.8-27b`, `qwen3.8-27b-nothink` (alias `qwen3.8-27b` → `-nothink` since 2026-11-17) | 20 rpm, 100k tpm, 2 in flight, $5/day | dgx-1 DefenseClaw LLM judge (`DEFENSECLAW_LLM_KEY`) |
-| `defenseclaw-jetson-judge` | `qwen3.8-27b`, `qwen3.8-27b-nothink` (alias `qwen3.8-27b` → `-nothink`) | 200 rpm, 600k tpm, 6 in flight, $5/day | both Jetson DefenseClaw installs: skill, plugin and MCP scanner LLM analyzers and the guardrail judge |
-| `cisco-aibom` | `qwen3.8-27b` | 10 rpm, 100k tpm, 1 in flight, $5/day | Cisco AIBOM agentic stage, every host (`/etc/cisco-aibom/llm.env`) |
-| `ops-agent` | `qwen3.8-27b`, `qwen3.8-27b-nothink` | 30 rpm, 150k tpm, 2 in flight, $5/day backstop | the ops agent's workers (decision 0013); its own budget 1 M tokens/day |
-| `ops-agent-eval` | `qwen3.8-27b`, `qwen3.8-27b-nothink` | 20 rpm, 100k tpm, 1 in flight, $5/day backstop | the ops agent's replay harness on dgx-1 (A0/A1), so evaluations never take the live key's two slots |
+| `picoclaw-pi` | `default`, `qwen3.8-27b` | — | picoclaw on the Pi (`/etc/picoclaw/picoclaw.env`, `.security.yml` entry `dgx-qwen`); rotated 2026-11-15 |
+| `defenseclaw-dgx1` | `default`, `qwen3.8-27b`, `qwen3.8-27b-nothink` (alias `qwen3.8-27b` → `-nothink` since 2026-11-17) | 20 rpm, 100k tpm, 2 in flight, $5/day | dgx-1 DefenseClaw LLM judge (`DEFENSECLAW_LLM_KEY`; `llm.model: openai/default` since 2026-12-13) |
+| `defenseclaw-jetson-judge` | `default`, `qwen3.8-27b`, `qwen3.8-27b-nothink` (alias `qwen3.8-27b` → `-nothink`) | 200 rpm, 600k tpm, 6 in flight, $5/day | both Jetson DefenseClaw installs: skill, plugin and MCP scanner LLM analyzers and the guardrail judge |
+| `cisco-aibom` | `default`, `qwen3.8-27b` | 10 rpm, 100k tpm, 1 in flight, $5/day | Cisco AIBOM agentic stage, every host (`/etc/cisco-aibom/llm.env`; `AIBOM_LLM_MODEL=default` since 2026-12-13) |
+| `ops-agent` | `default`, `qwen3.8-27b`, `qwen3.8-27b-nothink` | 30 rpm, 150k tpm, 2 in flight, $5/day backstop | the ops agent's workers (decision 0013); its own budget 1 M tokens/day |
+| `ops-agent-eval` | `default`, `qwen3.8-27b`, `qwen3.8-27b-nothink` | 20 rpm, 100k tpm, 1 in flight, $5/day backstop | the ops agent's replay harness on dgx-1 (A0/A1), so evaluations never take the live key's two slots |
 | `hermes`, `claude-code`, `open-webui`, … | all | — | reviewed and kept (P0.17) |
-| `claude-code`, `codex`, `cursor` | all | — | coding tools on a Mac, one key per tool, created by the user in the admin UI and kept in the Mac's Keychain (runbooks/dev-tools.md). `cursor` is reserved: Cursor's own models can't reach LiteLLM |
-| `gatus-models` | `qwen3.8-27b` | `allowed_routes` `/v1/models`, `/models` only; 2 rpm, $0.01 | Gatus check that `/v1/models` lists the default model (`gatus_litellm_models_key` in `secrets/observe.enc.yaml`) |
+| `claude-code`, `codex`, `cursor` | all | — | coding tools on a Mac/Linux/Windows machine, one key per tool, created by the user in the admin UI and kept in the Mac's Keychain or `~/.config/homelab-models/keys` (runbooks/dev-tools.md). `cursor` is reserved: Cursor's own models can't reach LiteLLM |
+| `gatus-models` | `default` | `allowed_routes` `/v1/models`, `/models` only; 2 rpm, $0.01 | Gatus check that `/v1/models` lists the fleet default (`gatus_litellm_models_key` in `secrets/observe.enc.yaml`) |
 
 `defenseclaw-jetson` (qwen3.8-27b), replaced by `defenseclaw-jetson-judge`, was deleted on 2026-11-16 (last used
 2026-11-16 04:01 UTC, during the switch-over; no request after that in `LiteLLM_DailyUserSpend` or the spend log).
@@ -198,23 +200,32 @@ then, so do it together).
 ## Routes
 
 Every route is in the DB; `model_list` in the config is empty. DGXMM registers its on-demand models
-(`http://10.100.136.1:8091/dgxmm/ondemand/<id>/v1`, the relay; `http://dgxmm:8090/...` until 2026-11-16): `qwen3.8-27b` (the fleet default, [decision 0012](../decisions/0012-default-model.md)),
-`qwen3-coder-30b-a3b-instruct-fp4`, `twil-8b`, `nanbeige4.3-33b-nvfp4`, `flint-nvfp4`. The first request starts the
-model: about 4.5 minutes for `qwen3.8-27b` (265 s on 2026-11-15), about 2 s warm. Clients need generous timeouts.
+(`http://10.100.136.1:8091/dgxmm/ondemand/<id>/v1`, the relay; `http://dgxmm:8090/...` until 2026-11-16). The fleet
+consumers and the coding tools call the alias `default`: whichever deployment owns that alias in DGXMM (DGXMM tracks
+it and warns when none does — `tools/dgxmm-default.sh list|set <name>|check` on dgx-1, or DGXMM's
+`/api/default-model`; [decision 0012](../decisions/0012-default-model.md), updated 2026-12-13). As of 2026-12-13
+that is `qwen4-35b-a3b-fp8` (deployment 53, on demand). The first request starts the model (about 2 s warm; a
+cold start is minutes), so clients need generous timeouts.
+
+The old pinned routes (`qwen3.8-27b` and its nothink clone, `qwen3-coder-30b-a3b-instruct-fp4`, `twil-8b`,
+`nanbeige4.3-33b-nvfp4`, `flint-nvfp4`) are gone with their deployments; the consumer keys were widened to
+`default` first (the table above), and any config still pinning those names fails at the gateway until it moves to
+`default` or a name that exists.
 
 The static routes `qwen3.6-35b` (`vllm-qwen`) and `whisper-large-v3-turbo` (`vllm-whisper`) were removed on
 2026-11-15 with their stopped containers.
 
-`qwen3.8-27b-nothink` (added 2026-11-16 through the admin API, not by DGXMM): the same DGXMM route as `qwen3.8-27b`
-with `extra_body: {chat_template_kwargs: {enable_thinking: false}}`. The keys `defenseclaw-jetson-judge` and (since
-2026-11-17) `defenseclaw-dgx1` have the key alias `qwen3.8-27b` → `qwen3.8-27b-nothink`, so the DefenseClaw judges
-keep asking for `qwen3.8-27b` (decision 0012)
-but get answers without the reasoning pass. Why: with thinking on, one skill or plugin analysis took 2–5 minutes
-under load, and DefenseClaw 1.0.9's plugin watcher kills its LLM call after a fixed 120 s and then quarantines the
-plugin ("the LLM judge did not run", fail closed). If DGXMM re-registers `qwen3.8-27b` with a new id, recreate the
-clone the same way (copy the decrypted `litellm_params` inside a pod, add `extra_body`, `POST /model/new`); if only its
-`api_base` changes, `PATCH /model/<id>/update` with `{"litellm_params": {"api_base": ...}}` (done 2026-11-16).
-To undo: `/key/update` with `aliases: {}`, then `/model/delete` the clone.
+`qwen3.8-27b-nothink` (added 2026-11-16 through the admin API, not by DGXMM) and the `qwen3.8-27b` route it cloned
+are gone: `qwen3.8-27b`'s deployment was removed from DGXMM (2026-12-13, with the move to the `default` alias) and
+its registration went with it; the clone was deleted from LiteLLM at the same time. The judge keys keep the
+`qwen3.8-27b` → `qwen3.8-27b-nothink` alias entry for now (harmless: neither name is served); clear it with
+`/key/update` `{"aliases": {}}` if a judge is ever repointed. History, for recreating a nothink clone under a new
+route: copy the decrypted `litellm_params` inside a pod, add `extra_body: {chat_template_kwargs:
+{enable_thinking: false}}`, `POST /model/new`. Why it existed: with thinking on, one skill or plugin analysis took
+2–5 minutes under load, and DefenseClaw 1.0.9's plugin watcher kills its LLM call after a fixed 120 s and then
+quarantines the plugin ("the LLM judge did not run", fail closed). The current default (`qwen4-35b-a3b-fp8`, a
+Qwen4 reasoning model) may need the same treatment for the judges — watch the DefenseClaw scan latencies after the
+switch and recreate a `-nothink` clone of the `default` route if they don't.
 
 Checked 2026-11-17: through the door with dgx-1's judge key, `qwen3.8-27b` answers from model group
 `qwen3.8-27b-nothink` with 0 reasoning tokens (also no reasoning tokens in any judge span in Phoenix since
@@ -222,9 +233,9 @@ Checked 2026-11-17: through the door with dgx-1's judge key, `qwen3.8-27b` answe
 go through the same DGXMM route and succeed (about 280 s in the spend log), but DefenseClaw's plugin watcher gives up
 after its fixed 120 s, so the first scans after the model was unloaded can still fail closed (timeout, not format).
 
-Other model callers that judge: `cisco-aibom` (its arbiter, every host; observability's area, #121) still asks for
-`qwen3.8-27b` with thinking on. The Pi runs no DefenseClaw LLM judge (only the edge connector and picoclaw's regex
-hook).
+Other model callers that judge: `cisco-aibom` (its arbiter, every host; observability's area, #121) asked for
+`qwen3.8-27b` with thinking on; since 2026-12-13 it calls `default`. The Pi runs no DefenseClaw LLM judge (only the
+edge connector and picoclaw's regex hook).
 
 ### DefenseClaw judge replies
 

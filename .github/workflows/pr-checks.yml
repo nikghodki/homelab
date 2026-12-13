@@ -166,6 +166,9 @@ jobs:
       - name: "Unit tests: Mac dev-setup (installer logic on fixtures; bash, jq, awk)"
         if: ${{ !cancelled() && steps.scope.outputs.code == 'true' && steps.pyci.outcome == 'success' }}
         run: bash tools/dev-setup/tests/run.sh
+      - name: "Unit tests: Linux/Windows dev-setup (installer logic on fixtures; bash, jq, awk)"
+        if: ${{ !cancelled() && steps.scope.outputs.code == 'true' && steps.pyci.outcome == 'success' }}
+        run: bash tools/dev-setup/tests/run-desktop.sh
       - name: DefenseClaw fleet policy
         if: ${{ !cancelled() && steps.scope.outputs.code == 'true' && steps.pyci.outcome == 'success' }}
         working-directory: policies/defenseclaw

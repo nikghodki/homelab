@@ -1,7 +1,18 @@
 # 0012: Default model = qwen3.8-27b for all fleet LLM consumers
 
 - Date: 2026-11-15
-- Status: decided (by nikghodki)
+- Status: superseded 2026-12-13 (see the note below): consumers call the alias `default`; which deployment owns it
+  is DGXMM's to track, not this decision's to pin.
+
+> Note (2026-12-13): the fleet consumers no longer pin a model name. They call the LiteLLM model `default`, and
+> DGXMM tracks which deployment owns that alias: when the owner is removed or renamed, DGXMM warns (an insight, a
+> log line) and the replacement is chosen by a human — `tools/dgxmm-default.sh list|set <name>|check` on dgx-1, or
+> DGXMM's `/api/default-model`. The `qwen3.8-27b` deployment (and its `-nothink` clone) was removed; the default is
+> `qwen4-35b-a3b-fp8` (deployment 53). The consumer keys (DefenseClaw judges, cisco-aibom, ops-agent, picoclaw-pi,
+> gatus-models) were widened to `default` before the switch; the pinned names' configs (cisco-aibom role, Gatus,
+> ops-agent defaults, Open WebUI) moved to `default` in the same window. The "consumers move to the alias" step
+> this decision predicted is now done; what changed is that the alias is no longer a fixed model but whatever DGXMM
+> says the default is.
 
 ## Context
 

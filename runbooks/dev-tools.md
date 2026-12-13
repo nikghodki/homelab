@@ -33,15 +33,32 @@ From another machine over SSH, run it through Terminal: `osascript -e 'tell appl
 
 Nothing to do on the Macs. DGXMM registers the route in LiteLLM; within 5 minutes the sync agent adds it to Claude
 Code's `/model`, and Codex lists it at its next start (its catalog cache lasts 5 minutes). A removed model disappears
-the same way, and a tool whose default it was falls back to `qwen3.8-27b`. The key must allow the model: the tool
-keys are created with all models.
+the same way, and a tool whose default it was falls back to `default` — the fleet-default alias DGXMM tracks (who
+owns it, and what happens when it disappears: `tools/dgxmm-default.sh`, DGXMM's `/api/default-model`). The key must
+allow the model: the tool keys are created with all models.
+
+## Linux and Windows machines
+
+`tools/dev-setup/install-desktop.sh` is the same setup for Linux and Windows (Git Bash): Claude Code, Codex and
+Cursor's Claude Code extension, keys in 0600 files under `~/.config/homelab-models/keys` (no Keychain there), and a
+sync agent that re-runs `--sync` every 5 minutes — a systemd user timer on Linux (`homelab-models-sync.timer`), a
+Scheduled Task on Windows. Same flags as the Mac script (`--check`, `--repair`, `--uninstall`, `--claude`,
+`--cursor`, `--codex`, `--base-url`, `--default-model`, `--yes`); tests: `bash tools/dev-setup/tests/run-desktop.sh`.
+Install line (pin the SHA-256 like the Mac page does):
+
+```bash
+curl -fsSLo install-desktop.sh https://raw.githubusercontent.com/nikghodki/homelab/main/tools/dev-setup/install-desktop.sh
+sha256sum install-desktop.sh   # compare with the value in the "must print" line below before running
+bash install-desktop.sh
+```
 
 ## Rotate a tool's key
 
 Create the new key in the admin UI (same alias), delete the old one, then on the Mac
 `security add-generic-password -U -s homelab-litellm -a <account> -w` (prompts) or `install-mac.sh --repair`
-(asks when the stored key is refused). Claude Code re-runs `apiKeyHelper` after a 401 or 5 minutes; Codex every 5
-minutes.
+(asks when the stored key is refused). On Linux/Windows, write the new key to
+`~/.config/homelab-models/keys/<account>` (0600) or run `install-desktop.sh --repair`. Claude Code re-runs
+`apiKeyHelper` after a 401 or 5 minutes; Codex every 5 minutes.
 
 ## Change the installer
 
@@ -57,11 +74,12 @@ minutes.
 
 ## The Gatus check
 
-`hosts/stacks/alerting/gatus/config.yaml.j2`, `model.nghodki.ai lists qwen3.8-27b`: `GET https://192.168.86.11/v1/models`
-(Host `model.nghodki.ai`) every 5 min, `[BODY].data[0].id == qwen3.8-27b`. Key `gatus-models`: models
-`qwen3.8-27b` only, `allowed_routes` `/v1/models` and `/models` (a chat gets 403), 2 rpm, $0.01 budget; its value is
-`gatus_litellm_models_key` in `secrets/observe.enc.yaml` (`playbooks/alerting.yml`). Failing means the default model's
-route is gone (DGXMM unregistered it) or LiteLLM or the front door is down; the liveliness check next to it tells which.
+`hosts/stacks/alerting/gatus/config.yaml.j2`, `model.nghodki.ai lists default`: `GET https://192.168.86.11/v1/models`
+(Host `model.nghodki.ai`) every 5 min, `[BODY].data[0].id == default`. Key `gatus-models`: models `default` only,
+`allowed_routes` `/v1/models` and `/models` (a chat gets 403), 2 rpm, $0.01 budget; its value is
+`gatus_litellm_models_key` in `secrets/observe.enc.yaml` (`playbooks/alerting.yml`). Failing means the fleet default
+is gone (no deployment owns the alias `default` — DGXMM raises an insight; fix with `tools/dgxmm-default.sh set
+<name>` on dgx-1) or LiteLLM or the front door is down; the liveliness check next to it tells which.
 Deploy a change: from `hosts/`, `ansible-playbook playbooks/alerting.yml --check --diff`, then without `--check`.
 
 ## Cursor's own models

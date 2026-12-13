@@ -24,7 +24,11 @@ CI (`pr-checks.yml` job `scans`):
   `server.yaml`; it is pinned to the tool's sha256, so it lapses as soon as the tool changes.
 
 `tools/dev-setup/` is not an MCP server: it holds the Mac installer for the coding tools (`install-mac.sh`, its tests;
-runbooks/dev-tools.md).
+runbooks/dev-tools.md) and the Linux/Windows one (`install-desktop.sh`, `tests/run-desktop.sh`). `tools/secret-scan/`
+is not an MCP server either: it holds the system-wide gitleaks commit gate
+(`install.sh`, `install-remote.sh`, the pre-commit hook, the Claude Code guard; runbooks/secret-scan.md).
+`tools/dgxmm-default.sh` lists, sets and checks the fleet default model (the LiteLLM alias `default` DGXMM tracks;
+run on dgx-1).
 
 ## Re-exporting a server
 
