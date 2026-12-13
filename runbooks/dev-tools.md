@@ -7,14 +7,14 @@ after that setup. User guide (install line, manual steps, troubleshooting):
 | | |
 |---|---|
 | Installer | `tools/dev-setup/install-mac.sh` (bash 3.2, BSD tools, `/usr/bin/jq`; macOS 15+). Run by the user on the Mac, in Terminal. Not deployed by Ansible: the Mac stays outside the fleet (D18) |
-| Install line | `https://raw.githubusercontent.com/nikghodki/homelab/dev-setup-v1/tools/dev-setup/install-mac.sh`; the page shows its SHA-256 |
+| Install line | `https://raw.githubusercontent.com/nikghodki/homelab/dev-setup-v2/tools/dev-setup/install-mac.sh`; the page shows its SHA-256 |
 | Endpoint | `https://model.nghodki.ai` (front door → LiteLLM). Claude Code: `/v1/messages`; Codex: `/v1/responses` and `/v1/models?client_version=…` (LiteLLM's Codex catalog); the sync agent: `/v1/models`, `/v1/model/info` |
 | Keys | login Keychain, service `homelab-litellm`, accounts `claude-code`, `codex` (and `cursor`, reserved); LiteLLM key aliases of the same names, created by the user in the admin UI, all models. Read by `~/.local/bin/homelab-model-key <account>` |
 | CA | `hosts/files/web-ca/nghodki-web-ca.crt`, fingerprint pinned in the script (`HL_CA_SHA256`); on the Mac `~/.config/homelab-models/web-ca.crt` (`NODE_EXTRA_CA_CERTS`) and `ca-bundle.pem` (macOS roots + CA, `CODEX_CA_CERTIFICATE`); login-keychain trust for Keychain-based apps |
 | Files on the Mac | `~/.config/homelab-models/` (env.sh, CA, state, last model list), `~/.local/share/homelab-models/` (the agent's copy of the script, backups), the block in `~/.zshrc`, `apiKeyHelper` + `modelPicker` + per-model `modelSettings.<model>.autoCompactWindow` (context windows from `/v1/model/info`) in `~/.claude/settings.json`, the `homelab` provider in `~/.codex/config.toml`, `claudeCode.environmentVariables` in Cursor's `settings.json` |
 | Sync agent | LaunchAgent `ai.nghodki.homelab-models` (user, every 5 min, `--sync`); log `~/Library/Logs/homelab-models.log` |
 | Tests | `bash tools/dev-setup/tests/run.sh` (pure logic on fixtures, LiteLLM stubbed; CI "Unit tests: Mac dev-setup"); shellcheck in CI |
-| Monitoring | Gatus `model.nghodki.ai lists qwen3.8-27b` (Dell): `/v1/models` through the front door with key `gatus-models` |
+| Monitoring | Gatus `model.nghodki.ai lists default` (Dell): `/v1/models` through the front door with key `gatus-models` |
 
 ## Check a Mac
 
