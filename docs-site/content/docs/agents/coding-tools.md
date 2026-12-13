@@ -59,20 +59,20 @@ again when the model leaves LiteLLM.
 locked to SSH sessions). Download it, check it, run it:
 
 ```bash
-curl -fsSLo install-mac.sh https://raw.githubusercontent.com/nikghodki/homelab/dev-setup-v1/tools/dev-setup/install-mac.sh
+curl -fsSLo install-mac.sh https://raw.githubusercontent.com/nikghodki/homelab/dev-setup-v2/tools/dev-setup/install-mac.sh
 shasum -a 256 install-mac.sh
-# must print: ab208667df72b3402d608b20305c3eb678d7e616314ac03d0495cb7e24dce3ce  install-mac.sh
+# must print: 5eb13e96191ef578c56d7f3b6b8f56499d72bc0b50c8423915e6c355670a44d4  install-mac.sh
 bash install-mac.sh
 ```
 
 Or in one line, if you trust the tag (it still checks the CA fingerprint it downloads):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/nikghodki/homelab/dev-setup-v1/tools/dev-setup/install-mac.sh | bash
+curl -fsSL https://raw.githubusercontent.com/nikghodki/homelab/dev-setup-v2/tools/dev-setup/install-mac.sh | bash
 ```
 
 **The trade-off.** `curl | bash` runs whatever the URL serves at that moment, before anyone looks at it. The repo
-is public and `dev-setup-v1` is a tag: whoever can push tags to `nikghodki/homelab` can move it. Downloading first
+is public and `dev-setup-v2` is a tag: whoever can push tags to `nikghodki/homelab` can move it. Downloading first
 and comparing the SHA-256 with this page (served from the private docs site, behind Pocket ID) means a moved tag or
 a tampered download is caught before anything runs. Under `curl | bash` the script also can't copy itself for the
 sync agent: run it once more from a file to install the agent.

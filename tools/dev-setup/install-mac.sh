@@ -12,9 +12,9 @@
 # every 5 minutes. Needs macOS 15 or later (/usr/bin/jq). Plain bash 3.2 and BSD tools; no sudo except for /etc/hosts.
 set -u -o pipefail
 
-HL_VERSION=1
+HL_VERSION=2
 HL_BASE_URL_DEFAULT=https://model.nghodki.ai
-HL_DEFAULT_MODEL_DEFAULT=qwen3.8-27b
+HL_DEFAULT_MODEL_DEFAULT=default
 # SHA-256 fingerprint of the homelab web CA (hosts/files/web-ca/nghodki-web-ca.crt): the download is checked against it
 HL_CA_SHA256=D05AE29351C50101CFBCEEC7270EE42B80AAD4DC37EA73B9B6548D5D077F32C5
 HL_CA_URLS="https://raw.githubusercontent.com/nikghodki/homelab/main/hosts/files/web-ca/nghodki-web-ca.crt http://ca.nghodki.ai/nghodki-web-ca.crt"
