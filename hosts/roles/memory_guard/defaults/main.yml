@@ -2,8 +2,10 @@
 # show in RSS, so Docker --memory caps and the kernel/earlyoom victim choice
 # both miss the process that is actually eating memory. The guard asks
 # nvidia-smi instead.
-# SIGTERM the largest GPU user below 8 GiB MemAvailable (DGXMM's safety margin; vmalert FleetMemoryLow warns at 12),
-# SIGKILL it after the grace period or below 6 GiB.
+# SIGTERM the largest GPU user below 8 GiB MemAvailable, SIGKILL it after the grace period or below 6 GiB. DGXMM's own
+# 8 GiB safety margin was removed 2026-12-12 (it plans models against free memory, keeping only a 4 GiB OS reserve), so
+# these lines are the fleet's effective floor: a DGXMM-placed model that grows into them gets killed like anything else.
+# vmalert FleetMemoryLow warns at 9 GiB.
 memory_guard_term_below_mib: 8192
 memory_guard_term_grace_s: 20
 memory_guard_kill_below_mib: 6144

@@ -15,7 +15,7 @@ others every 4 h.
 | `FleetDiskWarning` | fleet-hosts | a filesystem is over 80% used | 10m | warning |
 | `FleetDiskCritical` | fleet-hosts | over 90% used | 5m | critical |
 | `FleetMemoryLow` | fleet-hosts | not GB10: free + cached memory under 2 GB | 10m | warning |
-| `FleetMemoryLow` (`hardware: gb10`) | fleet-hosts | Sparks: MemAvailable (`system_linux_memory_available_bytes`) under 12 GiB, DGXMM's 8 + 4 GiB margin; warns before earlyoom (8 GiB) and gpu-oom-guard (6 GiB) act | 5m | warning |
+| `FleetMemoryLow` (`hardware: gb10`) | fleet-hosts | Sparks: MemAvailable (`system_linux_memory_available_bytes`) under 9 GiB, within 1 GiB of the guard line (DGXMM's 8 GiB safety margin was removed 2026-12-12); warns before gpu-oom-guard (SIGTERM 8 GiB, SIGKILL 6 GiB) and earlyoom (4.9 GiB) act | 5m | warning |
 | `GatusHostDown` | fleet-hosts | Gatus' `<host> ssh` check fails. Doesn't push (`paging: "false"`); only inhibits `FleetHostSilent` | 1m | warning |
 | `FleetGpuHot` | fleet-thermal | DCGM GPU temperature over 85 °C | 10m | warning |
 | `FleetHostHot` | fleet-thermal | not GB10: hottest fleet-metrics sensor over 85 °C | 10m | warning |
