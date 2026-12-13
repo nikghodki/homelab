@@ -50,6 +50,16 @@ check "claude: remove gives the original back" json_eq "$(hd_claude_settings_rem
 check "claude: remove keeps a foreign helper" eq "$(hd_claude_settings_remove '{"apiKeyHelper":"vault get"}' | jq -r .apiKeyHelper)" "vault get"
 check "claude: empty settings" eq "$(hd_claude_settings_apply "" h "$list" qwen3.8-27b | jq -r '.modelPicker.options | length')" 3
 
+# --- Claude Code auto-compact windows (hd_claude_windows_apply / _owned)
+wins='{"qwen3.8-27b":262144,"flint-nvfp4":131072}'
+wnew=$(hd_claude_windows_apply '{}' '' "$wins")
+check "windows: set where absent" eq "$(jq -cS '.modelSettings' <<<"$wnew")" '{"flint-nvfp4":{"autoCompactWindow":131072},"qwen3.8-27b":{"autoCompactWindow":262144}}'
+check "windows: owned records them" eq "$(hd_claude_windows_owned "$wnew" "$wins" '')" '{"qwen3.8-27b":262144,"flint-nvfp4":131072}'
+check "windows: unknown windows touch nothing" json_eq "$(hd_claude_windows_apply "$wnew" "$wins" '')" "$wnew"
+user_touched=$(jq -c '.modelSettings."qwen3.8-27b".autoCompactWindow = 999' <<<"$wnew")
+check "windows: user-edited value kept, ours removed" eq "$(hd_claude_windows_apply "$user_touched" "$wins" '{"flint-nvfp4":131072}' | jq -c '.modelSettings."qwen3.8-27b".autoCompactWindow')" 999
+check "windows: apply with picker" eq "$(hd_claude_settings_apply '{}' h "$list" qwen3.8-27b "$wins" '' | jq -r '.modelSettings."qwen3.8-27b".autoCompactWindow')" 262144
+
 # --- Cursor settings.json
 corig='{"claudeCode.environmentVariables":[{"name":"ANTHROPIC_BASE_URL","value":"https://old.example"}],"editor":{"formatOnSave":true}}'
 cnew=$(hd_cursor_env_apply "$corig" "https://model.nghodki.ai" "$HD_CA" "$list" qwen3.8-27b)

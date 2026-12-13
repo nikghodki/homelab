@@ -32,7 +32,6 @@ hd_init_paths() {
   HD_CONF="$HOME/.config/homelab-models"
   HD_SHARE="$HOME/.local/share/homelab-models"
   HD_HELPER="$HOME/.local/bin/homelab-model-key"
-  HD_LOG="$HOME/.local/state/homelab-models.log"
   [ -n "${ZDOTDIR:-}" ] || ZDOTDIR="$HOME"
   HD_ZSHRC="$ZDOTDIR/.bashrc"
   HD_CLAUDE_SETTINGS="$HOME/.claude/settings.json"
@@ -117,10 +116,41 @@ hd_pick_model() {
   fi
 }
 
-# Claude Code settings ($1, JSON text) with our apiKeyHelper and /model picker rows for the models ($3, lines).
-hd_claude_settings_apply() {
-  local settings=$1 helper=$2 models=$3 default=$4
+# Claude Code settings ($1, JSON text) with our auto-compact windows in modelSettings: the ones we wrote before
+# ($2, {model: window}; "" = none) removed unless the user changed them since, then the new ones ($3) set where the
+# model has no window of its own. $3 "": windows unknown (LiteLLM didn't answer), nothing touched. Claude Code
+# assumes 1M tokens for a model it doesn't know, so without these it would send prompts past what a homelab model
+# accepts.
+hd_claude_windows_apply() {
+  local settings=$1 prev=${2:-} windows=${3:-}
   [ -n "$settings" ] || settings='{}'
+  [ -n "$prev" ] || prev='{}'
+  if [ -z "$windows" ]; then jq . <<<"$settings"; return; fi
+  jq --argjson p "$prev" --argjson w "$windows" '
+    ((.modelSettings // {})
+       | reduce ($p | keys[]) as $k (.;
+           if (.[$k].autoCompactWindow // null) == $p[$k]
+           then (.[$k] |= del(.autoCompactWindow)) | (if .[$k] == {} then del(.[$k]) else . end) else . end)
+       | reduce ($w | keys[]) as $k (.;
+           if (.[$k].autoCompactWindow // null) == null then .[$k].autoCompactWindow = $w[$k] else . end)) as $ms
+    | if $ms == {} then del(.modelSettings) else .modelSettings = $ms end' <<<"$settings"
+}
+
+# The windows the settings ($1) now hold as written: what the next sync may change or remove. $2 "": $3 (the
+# windows written before) stays the record.
+hd_claude_windows_owned() {
+  if [ -z "${2:-}" ]; then printf '%s\n' "${3:-}"; return; fi
+  jq -c --argjson w "$2" '(.modelSettings // {}) as $ms
+    | $w | with_entries(select(($ms[.key].autoCompactWindow // null) == .value))' <<<"$1"
+}
+
+# Claude Code settings ($1) with our apiKeyHelper and /model picker rows for the models ($3, lines), and the
+# models' auto-compact windows ($5, {model: window}; $6 the ones written before: hd_claude_windows_apply).
+# Every other key is kept as it is.
+hd_claude_settings_apply() {
+  local settings=$1 helper=$2 models=$3 default=$4 windows=${5:-} prev=${6:-}
+  [ -n "$settings" ] || settings='{}'
+  settings=$(hd_claude_windows_apply "$settings" "$prev" "$windows") || return 1
   jq --arg helper "$helper" --arg models "$models" --arg default "$default" --arg tag "$HD_PICKER_TAG" '
     ($models | split("\n") | map(select(. != ""))) as $m
     | ([$default | select(. as $d | $m | index($d))] + ($m - [$default])) as $ordered
@@ -516,11 +546,13 @@ hd_step_claude() {
     hd_say "  settings.json already has its own /model picker."
     hd_confirm "  Replace it (a backup is kept)?" || { hd_warn "left as it is"; return; }
   fi
-  new=$(hd_claude_settings_apply "$cur" "$HD_HELPER claude-code" "$HD_MODELS" "$HD_DEFAULT_MODEL") \
+  new=$(hd_claude_settings_apply "$cur" "$HD_HELPER claude-code" "$HD_MODELS" "$HD_DEFAULT_MODEL" \
+        "${HD_WINDOWS:-}" "$(hd_state_get claude_windows)") \
     || { hd_fail "jq failed"; return; }
   jq . <<<"$new" | hd_write "$HD_CLAUDE_SETTINGS"
-  case $? in 0) hd_fix "apiKeyHelper and /model picker written (other keys untouched)" ;; 1) hd_ok "up to date" ;; *) hd_fail "could not write" ;; esac
+  case $? in 0) hd_fix "apiKeyHelper, /model picker and context windows written (other keys untouched)" ;; 1) hd_ok "up to date" ;; *) hd_fail "could not write" ;; esac
   hd_state_set claude managed
+  hd_state_set claude_windows "$(hd_claude_windows_owned "$new" "${HD_WINDOWS:-}" "$(hd_state_get claude_windows)")"
 }
 
 hd_step_cursor() {
@@ -650,8 +682,12 @@ hd_sync() {
   if [ "$(hd_state_get claude)" = managed ] && [ -f "$HD_CLAUDE_SETTINGS" ]; then
     local cur; cur=$(cat "$HD_CLAUDE_SETTINGS")
     if jq -e . >/dev/null 2>&1 <<<"$cur" && [ "$(hd_claude_picker_owner "$cur")" != foreign ]; then
-      local new; new=$(hd_claude_settings_apply "$cur" "$(jq -r '.apiKeyHelper // empty' <<<"$cur")" "$list" "$HD_DEFAULT_MODEL")
-      jq . <<<"$new" | hd_write "$HD_CLAUDE_SETTINGS" >/dev/null && hd_log "Claude Code /model picker updated"
+      local prev new; prev=$(hd_state_get claude_windows)
+      if new=$(hd_claude_settings_apply "$cur" "$(jq -r '.apiKeyHelper // empty' <<<"$cur")" "$list" "$HD_DEFAULT_MODEL" \
+                 "$windows" "$prev"); then
+        jq . <<<"$new" | hd_write "$HD_CLAUDE_SETTINGS" && hd_log "Claude Code /model picker and context windows updated"
+        hd_state_set claude_windows "$(hd_claude_windows_owned "$new" "$windows" "$prev")"
+      fi
     fi
   fi
   if [ "$(hd_state_get cursor)" = managed ] && [ -f "$HD_CURSOR_SETTINGS" ]; then
