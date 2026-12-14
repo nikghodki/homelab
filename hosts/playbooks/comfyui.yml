@@ -1,0 +1,53 @@
+# ComfyUI (MiniMax H3 video generation) on dgx-2 (runbooks/comfyui.md): the front-door gate for
+# comfy.nghodki.ai (compose stack, always on) and the app's systemd unit, which binds loopback only so
+# the gate is the way in. The venv, the ComfyUI checkout and the weights are provisioned by hand per the
+# runbook (they are too large / too slow for Ansible). Always --check --diff first.
+- name: ComfyUI
+  hosts: comfyui
+  become: true
+  pre_tasks:
+    - name: Load the sign-in secrets (edge origin token) from SOPS
+      community.sops.load_vars:
+        file: "{{ playbook_dir }}/../../secrets/console.enc.yaml"
+        name: console_secrets
+      no_log: true
+  roles:
+    - role: compose_stack
+      vars:
+        compose_stack_name: comfyui
+        compose_stack_src: "{{ playbook_dir }}/../stacks/comfyui"
+        compose_stack_private_templates:
+          gate: 65532            # Caddy runs as 65532 (compose `user:`)
+  tasks:
+    - name: Install the ComfyUI unit (loopback bind; the gate is the only way in)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../hosts/files/comfyui/comfyui.service"
+        dest: /etc/systemd/system/comfyui.service
+        owner: root
+        group: root
+        mode: "0644"
+      register: comfyui_unit
+      notify: Reload systemd and restart ComfyUI
+
+    - name: ComfyUI is enabled and running
+      ansible.builtin.systemd:
+        name: comfyui
+        enabled: true
+        state: started
+
+    - name: The gate refuses requests without the edge origin token
+      ansible.builtin.uri:
+        url: http://192.168.86.36:8189/
+        status_code: 403
+      register: comfyui_gate
+      until: comfyui_gate.status == 403
+      retries: 10
+      delay: 3
+      when: not ansible_check_mode
+
+  handlers:
+    - name: Reload systemd and restart ComfyUI
+      ansible.builtin.systemd:
+        name: comfyui
+        daemon_reload: true
+        state: restarted

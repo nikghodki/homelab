@@ -1,0 +1,19 @@
+[Unit]
+Description=ComfyUI (MiniMax H3 video generation)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nikghodki-dgx-2
+WorkingDirectory=/opt/comfyui/src
+# Loopback only on purpose: the way in is the front door's gate (hosts/stacks/comfyui, runbooks/comfyui.md),
+# which checks the edge origin token. Direct LAN access to :8188 is deliberately refused.
+ExecStart=/opt/comfyui/venv/bin/python main.py --listen 127.0.0.1 --port 8188 --extra-model-paths-config /opt/comfyui/extra_model_paths.yaml --disable-auto-launch
+Restart=on-failure
+RestartSec=10
+Environment=HF_HUB_DISABLE_XET=1
+# Unified memory: no --reserve-vram needed with ~109 GB free; the H3 working set is ~40 GB.
+
+[Install]
+WantedBy=multi-user.target

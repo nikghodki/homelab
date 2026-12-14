@@ -1,0 +1,27 @@
+# ComfyUI's way in from the front door (comfy.nghodki.ai; runbooks/comfyui.md). The front door signs
+# people in (edge-auth, decision 0011) and adds X-Edge-Origin; without it 403. Rendered 0600 for uid
+# 65532 (the container user): it holds the edge origin token. No access log here (it would record the
+# token). The app runs on the host (systemd `comfyui`, 127.0.0.1:8188); this gate uses the host network
+# to reach it. /system_stats stays open for Gatus and the Homepage monitor, like MLflow's /health.
+{
+	admin off
+	auto_https off
+	persist_config off
+	storage file_system /tmp/caddy
+}
+
+http://:8189 {
+	bind 192.168.86.36
+	@health path /system_stats
+	handle @health {
+		reverse_proxy 127.0.0.1:8188
+	}
+	@door header X-Edge-Origin "{{ console_secrets.edge_origin_token }}"
+	handle @door {
+		request_header -X-Edge-Origin
+		reverse_proxy 127.0.0.1:8188
+	}
+	handle {
+		respond "Use https://comfy.nghodki.ai" 403
+	}
+}

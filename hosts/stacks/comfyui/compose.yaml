@@ -1,0 +1,21 @@
+# ComfyUI (MiniMax H3 video generation) on dgx-2 — runbooks/comfyui.md. The app itself is a host service
+# (systemd `comfyui`, /opt/comfyui, bound to 127.0.0.1:8188, weights in /srv/models/minimax-h3); this stack
+# is only its front-door gate, like the isaacsim and ml gates: a Caddy that listens on dgx-2's LAN address
+# alone and refuses anything without the door's X-Edge-Origin token. Host network so the gate can reach
+# ComfyUI on the host's loopback.
+name: comfyui
+
+services:
+  gate:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: host   # listens on 192.168.86.36:8189 only (LAN; refuses requests without the token)
+    environment:
+      XDG_CONFIG_HOME: /tmp/caddy
+      XDG_DATA_HOME: /tmp/caddy
+    volumes:
+      - ./gate/Caddyfile:/etc/caddy/Caddyfile:ro
+    mem_limit: 128m

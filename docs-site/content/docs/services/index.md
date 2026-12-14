@@ -20,6 +20,7 @@ description: "Every service in the fleet in one table: URL, host, port, how it i
 | Temporal | `temporal.nghodki.ai` | dgx-2 | 7233, 8233, 9233 | `jobs.yml` | Gatus `Temporal frontend`, `temporal.nghodki.ai` | [Temporal](temporal.md) |
 | MLflow | `mlflow.nghodki.ai` | dgx-2 | 4181, 5000 | `ml.yml` | Gatus `mlflow.nghodki.ai`, `MLflow job API` | [MLflow](mlflow.md) |
 | Isaac Sim (on demand) | `isaac.nghodki.ai` | dgx-1 | 8211 (gate), 49100 (loopback), 47998/udp | `isaacsim.yml` | Gatus `isaac.nghodki.ai`, `Isaac Sim gate refuses direct access` | [Simulation](../robotics/simulation.md) |
+| ComfyUI (MiniMax H3) | `comfy.nghodki.ai` | dgx-2 | 8189 (gate), 8188 (loopback) | `comfyui.yml` (gate); app by hand | Gatus `comfy.nghodki.ai`, `ComfyUI gate refuses direct access`, `ComfyUI app up` | [ComfyUI](comfyui.md) |
 | Home Assistant | `ha.nghodki.ai` | Jetson | 8123 | hand (container) | Gatus `Home Assistant (direct)`, `ha.nghodki.ai` | [Home Assistant](home-assistant.md) |
 | LiveKit, control center (voice retired, D26) | `controlcenter.nghodki.ai` | Jetson | 127.0.0.1:7880, 8200 | hand | none | [Voice](voice.md) |
 | restic rest-server | `backup.nghodki.ai:8000` | dgx-2 | 8000 | `backups.yml` | none | [Backup server](backup-server.md) |

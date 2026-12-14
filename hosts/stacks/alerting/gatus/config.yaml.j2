@@ -59,6 +59,11 @@ endpoints:
   # the gate are watched.
   - {name: isaac.nghodki.ai, group: sim, url: "https://192.168.86.11/", headers: {Host: isaac.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 5m, conditions: ["[STATUS] == 302"], alerts: [{type: ntfy}]}
   - {name: Isaac Sim gate refuses direct access, group: sim, url: "http://192.168.86.44:8211/", interval: 5m, conditions: ["[STATUS] == 403"], alerts: [{type: ntfy}]}
+  # ComfyUI (dgx-2, MiniMax H3 video generation; runbooks/comfyui.md): the door signs people in (302 when signed
+  # out), the gate refuses direct access, and the gate's open /system_stats proves the app itself is up.
+  - {name: comfy.nghodki.ai, group: media, url: "https://192.168.86.11/", headers: {Host: comfy.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 5m, conditions: ["[STATUS] == 302"], alerts: [{type: ntfy}]}
+  - {name: ComfyUI gate refuses direct access, group: media, url: "http://192.168.86.36:8189/", interval: 5m, conditions: ["[STATUS] == 403"], alerts: [{type: ntfy}]}
+  - {name: ComfyUI app up, group: media, url: "http://192.168.86.36:8189/system_stats", interval: 5m, conditions: ["[STATUS] == 200"], alerts: [{type: ntfy}]}
   - {name: NATS (TLS), group: bus, url: "tcp://192.168.86.44:4222", interval: 1m, conditions: ["[CONNECTED] == true"], alerts: [{type: ntfy}]}
   - {name: NATS MQTT (picoclaw), group: bus, url: "tcp://192.168.86.44:8883", interval: 1m, conditions: ["[CONNECTED] == true"], alerts: [{type: ntfy}]}
   - {name: Fleet MQTT (Edge Connector), group: defenseclaw, url: "tcp://192.168.86.44:8884", interval: 1m, conditions: ["[CONNECTED] == true"], alerts: [{type: ntfy}]}

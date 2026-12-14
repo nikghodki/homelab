@@ -274,6 +274,13 @@
 		import signed_in 192.168.86.44:8211 admins
 	}
 
+	# ComfyUI's MiniMax H3 video-generation UI (dgx-2 comfyui stack, runbooks/comfyui.md): its gate on :8189, which
+	# checks the door's token and proxies to ComfyUI on dgx-2's loopback. The UI's WebSocket (/ws) goes through here too.
+	@comfy host comfy.nghodki.ai
+	handle @comfy {
+		import signed_in 192.168.86.36:8189 admins
+	}
+
 	# Temporal Web UI (dgx-2 jobs stack), Pocket ID sign-in. Its session cookies are Secure, so http is redirected.
 	@temporal host temporal.nghodki.ai
 	handle @temporal {
