@@ -8,7 +8,7 @@
 # changes on the same upstream version. Renovate bumps the FROM line; CI builds the overlay on every such PR, so a
 # patch that no longer applies fails the PR.
 # askme-revision: 1
-FROM ghcr.io/open-webui/open-webui:v0.13.3@sha256:46b59158e6558eeb980bc828e0f1b30238ad24d82ed84d5e5eda1dab2a082f14
+FROM ghcr.io/open-webui/open-webui:v0.14.0@sha256:91698f9fdb11b70a07db780f95a1d4dd06ffdfa36a0830424bb0ff4312e12c10
 ARG ASKME_TITLE="Ask Me"
 COPY LICENSE.open-webui /app/LICENSE.open-webui
 COPY patch_branding.py /tmp/patch_branding.py
