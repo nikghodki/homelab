@@ -41,6 +41,13 @@
         icon: mdi-chip
         # The UI is behind Pocket ID (302 when signed out); /dgxmm/healthz is open for checks.
         siteMonitor: https://dgxmanager.nghodki.ai/dgxmm/healthz
+    - ComfyUI:
+        href: https://comfy.nghodki.ai
+        description: MiniMax H3 video + audio generation (dgx-2)
+        icon: mdi-video
+        # The UI is behind Pocket ID (302 when signed out), so the check uses the gate's open
+        # /system_stats on dgx-2's LAN address instead; it needs no credentials.
+        siteMonitor: http://192.168.86.36:8189/system_stats
 
 - ML:
     - MLflow:
