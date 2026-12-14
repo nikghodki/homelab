@@ -41,8 +41,10 @@ jobs:
         run: |
           mkdir -p reports "$RUNNER_TEMP/trivy-cache"
           # every image@sha256 reference in workflows, cluster manifests and the hosts' stacks and roles (the images
-          # that actually run). Not robots/: the Isaac Lab base is too big for a hosted runner.
-          grep -rhoE '[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}' .github cluster hosts 2>/dev/null | sort -u > reports/images.txt || true
+          # that actually run). Not robots/: the Isaac Lab base is too big for a hosted runner. Not
+          # check-kubernetes.sh either: its ghcr.io/nikghodki/app:1@sha256:000… reference is a Kyverno policy-test
+          # fixture that is never pulled, and scanning it fails as a "scan error" (2026-12-14 nightly repair).
+          grep -rhoE '[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}' --exclude=check-kubernetes.sh .github cluster hosts 2>/dev/null | sort -u > reports/images.txt || true
           trivy() { docker run --rm -v "$RUNNER_TEMP/trivy-cache:/cache" -v "$PWD:/src:ro" "$TRIVY_IMAGE" "$@"; }
           # one vulnerability DB download for all images (each scan used to fetch its own)
           trivy image --cache-dir /cache --download-db-only --no-progress
@@ -54,9 +56,19 @@ jobs:
             # Vulnerabilities only: secrets in third-party images are their docs and test data (Phoenix's 9 were
             # false positives); our own secrets are gitleaks + TruffleHog. Accepted ones: .trivyignore.yaml.
             st=0
+            rep="reports/$(echo "$img" | tr '/:@' '___').txt"
             trivy image --cache-dir /cache --skip-db-update --scanners vuln --severity CRITICAL --exit-code 5 \
               --ignorefile /src/.trivyignore.yaml --no-progress --quiet \
-              "$img" > "reports/$(echo "$img" | tr '/:@' '___').txt" 2>&1 || st=$?
+              "$img" > "$rep" 2>&1 || st=$?
+            # An arm64-only image (the open-webui Ask Me overlay: built for the dgx-1 node, upstream base ~2 GB per
+            # platform) has no amd64 child for trivy to default to; rescan it with the platform made explicit
+            # instead of failing as a "scan error" (2026-12-14 nightly repair).
+            if [ "$st" != 0 ] && [ "$st" != 5 ] && grep -q "no child with platform linux/amd64" "$rep"; then
+              st=0
+              trivy image --cache-dir /cache --skip-db-update --scanners vuln --severity CRITICAL --exit-code 5 \
+                --platform linux/arm64 --ignorefile /src/.trivyignore.yaml --no-progress --quiet \
+                "$img" > "$rep" 2>&1 || st=$?
+            fi
             case "$st" in
               0) echo "- ok: \`$img\`" ;;
               5) echo "- **CRITICAL findings**: \`$img\`"; rc=1 ;;
