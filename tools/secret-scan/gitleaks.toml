@@ -1,0 +1,22 @@
+# Global gitleaks config for the system-wide pre-commit hook
+# (~/.githooks/gitleaks.toml, referenced by ~/.githooks/pre-commit).
+#
+# Starts from gitleaks' default rule set, then adds a small allowlist for
+# values that are KNOWN fakes on this machine (scanner test fixtures, AWS
+# documentation example keys). Do not widen this casually — an allowlisted
+# pattern will never be flagged again, anywhere.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known-fake values on this machine (test fixtures / docs examples)"
+regexes = [
+  # AWS documentation example key id
+  '''AKIAIOSFODNN7EXAMPLE''',
+  '''AKIA1234567890ABCDEF''',  # nosemgrep: generic.secrets.security.detected-aws-access-key-id-value.detected-aws-access-key-id-value
+  # Fake Bedrock test fixtures used by defenseclaw / gstack test suites
+  # (decode to "key-y2oo" / "key-test-e..." — dummies, not credentials)
+  '''ABSKQmVkcm9ja0FQSUtleS15Mm9v''',
+  '''ABSKQmVkcm9ja0FQSUtleS10ZXN0LWU[A-Za-z0-9+/=]*''',
+]
