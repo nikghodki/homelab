@@ -34,7 +34,7 @@ spec:
       containers:
         - name: apply
           # Same image as the app (Python, PyYAML); the script uses only the standard library and yaml.
-          image: ghcr.io/nikghodki/open-webui:v0.13.3-askme.1@sha256:572982d55bcce9d7cd74483dcb3e95fddc52e177d494dbd7ef66b73591179c4a
+          image: ghcr.io/nikghodki/open-webui:v0.14.0-askme.1@sha256:5c8a2f779d8ac8390a1fe756d69ac4261a8bce1b69d6c4fc6515c06a889d3772
           command: ["python3", "/config/apply_config.py", "--settings", "/config/settings.yaml"]
           env:
             - {name: OWUI_URL, value: "http://10.43.0.130:8080"}

@@ -8,7 +8,7 @@ container on dgx-1, `~/open-webui`).
 |---|---|
 | Manifests | `cluster/apps/open-webui/` (Argo CD app `open-webui`, project `apps`) |
 | Pod | `open-webui/open-webui`, 1 replica, **pinned to dgx-1** (data on its disk), `Recreate`; root (the image's files are root's) but no capabilities and a read-only root: init container `static` copies the static folder, which Open WebUI rewrites at start, into an emptyDir |
-| Image | `ghcr.io/nikghodki/open-webui:v0.13.3-askme.1` by digest: upstream v0.13.3 plus the Ask Me patch ([below](#ask-me-overlay)), signed by build-sign |
+| Image | `ghcr.io/nikghodki/open-webui:v0.14.0-askme.1` by digest: upstream v0.14.0 plus the Ask Me patch ([below](#ask-me-overlay)), signed by build-sign |
 | Data | PVC `open-webui-data` (local-path, 20 Gi) on dgx-1: `webui.db` (SQLite: accounts, chats, settings), built-in Chroma, the embedding-model cache. Path: `kubectl get pv $(kubectl -n open-webui get pvc open-webui-data -o jsonpath='{.spec.volumeName}') -o jsonpath='{.spec.local.path}{.spec.hostPath.path}'` |
 | Secrets | KSOPS Secret `open-webui` (`open-webui.enc.yaml`): `WEBUI_SECRET_KEY` (signs sessions: changing it signs everyone out), `OPENAI_API_KEY` (LiteLLM virtual key `open-webui`), `OWUI_ADMIN_API_KEY` (the admin account's API key, used only by the config Job), `HERMES_API_KEY` (copy of `hermes_api_key_nikjetson` in `secrets/hermes.enc.yaml`) |
 | Models | connection 0: LiteLLM in k3s, `http://10.43.0.150:4000/v1` (fixed ClusterIP); connection 1: Hermes on the Jetson, `http://192.168.86.211:8642/v1`. Both **in Open WebUI's database**, set from Git by the config Job ([below](#config-from-git)) |

@@ -43,7 +43,7 @@ spec:
         # Never start on an empty volume: Open WebUI would create a new database and make the first visitor its
         # admin. The data is copied in by hand (runbooks/open-webui.md "Move or restore the data").
         - name: data-present
-          image: ghcr.io/nikghodki/open-webui:v0.13.3-askme.1@sha256:572982d55bcce9d7cd74483dcb3e95fddc52e177d494dbd7ef66b73591179c4a
+          image: ghcr.io/nikghodki/open-webui:v0.14.0-askme.1@sha256:5c8a2f779d8ac8390a1fe756d69ac4261a8bce1b69d6c4fc6515c06a889d3772
           command: ["sh", "-c", "test -s /app/backend/data/webui.db || { echo 'webui.db missing: copy the data in first'; exit 1; }"]
           resources:
             requests: {cpu: 10m, memory: 16Mi}
@@ -56,7 +56,7 @@ spec:
             - {name: data, mountPath: /app/backend/data, readOnly: true}
         # Open WebUI rewrites its static folder at start; with a read-only root it gets a writable copy of the image's.
         - name: static
-          image: ghcr.io/nikghodki/open-webui:v0.13.3-askme.1@sha256:572982d55bcce9d7cd74483dcb3e95fddc52e177d494dbd7ef66b73591179c4a
+          image: ghcr.io/nikghodki/open-webui:v0.14.0-askme.1@sha256:5c8a2f779d8ac8390a1fe756d69ac4261a8bce1b69d6c4fc6515c06a889d3772
           command: ["sh", "-c", "cp -a /app/backend/open_webui/static/. /static/"]
           resources:
             requests: {cpu: 10m, memory: 16Mi}
@@ -69,7 +69,7 @@ spec:
             - {name: static, mountPath: /static}
       containers:
         - name: open-webui
-          image: ghcr.io/nikghodki/open-webui:v0.13.3-askme.1@sha256:572982d55bcce9d7cd74483dcb3e95fddc52e177d494dbd7ef66b73591179c4a
+          image: ghcr.io/nikghodki/open-webui:v0.14.0-askme.1@sha256:5c8a2f779d8ac8390a1fe756d69ac4261a8bce1b69d6c4fc6515c06a889d3772
           env:
             # LiteLLM in k3s (fixed ClusterIP). Only read at the first start: Open WebUI keeps the connection in its
             # database (`openai.api_base_urls`), which wins over this (runbooks/open-webui.md "Model connection").
