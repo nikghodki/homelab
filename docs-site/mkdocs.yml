@@ -176,6 +176,7 @@ nav:
           - services/gatus-ntfy.md
           - services/temporal.md
           - services/mlflow.md
+          - services/comfyui.md
           - services/home-assistant.md
           - services/voice.md
           - services/backup-server.md
