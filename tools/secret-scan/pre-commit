@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Global git pre-commit hook: block commits containing secrets.
+#
+# Installed system-wide via:  git config --global core.hooksPath ~/.githooks
+# Scanner: gitleaks (brew install gitleaks)
+#
+# Scans only the STAGED diff (fast, and exactly what would be committed).
+# On any finding: the commit is BLOCKED (exit 1).
+#
+# Escape hatches (use deliberately, never for real secrets):
+#   - add  # gitleaks:allow  at the end of the flagged line in the staged diff
+#   - add a fingerprint to the repo's .gitleaksignore file
+#   - git commit --no-verify   (BLOCKED for Claude Code by a PreToolUse hook;
+#                               fine for humans who really mean it)
+#
+# If a repo ships its own executable .git/hooks/pre-commit, it is chained
+# (run) after the secret scan passes — note that setting core.hooksPath
+# globally means git no longer runs .git/hooks/* on its own.
+# =============================================================================
+set -uo pipefail
+
+GLS="$(command -v gitleaks 2>/dev/null || true)"
+if [[ -z "$GLS" ]]; then
+  for cand in "$HOME/.local/bin/gitleaks" /opt/homebrew/bin/gitleaks /usr/local/bin/gitleaks /usr/bin/gitleaks; do
+    [[ -x "$cand" ]] && GLS="$cand" && break
+  done
+fi
+if [[ -z "$GLS" || ! -x "$GLS" ]]; then
+  echo "pre-commit: gitleaks not found — ALLOWING commit (macOS: brew install gitleaks; Linux: https://github.com/gitleaks/gitleaks/releases)" >&2
+  exit 0
+fi
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+CONFIG="$HOME/.githooks/gitleaks.toml"
+
+args=(git --staged --redact --no-banner)
+[[ -f "$CONFIG" ]] && args+=(--config "$CONFIG")
+
+if ! "$GLS" "${args[@]}" "$REPO_ROOT"; then
+  cat >&2 <<'EOF'
+
+╔══════════════════════════════════════════════════════════════════════╗
+║  COMMIT BLOCKED — gitleaks found what looks like a secret in staged  ║
+║  changes (values above are redacted).                                ║
+║                                                                      ║
+║  • Remove/rotate the secret, then unstage the change.                ║
+║  • False positive? Add "# gitleaks:allow" to that line, or a         ║
+║    fingerprint to the repo's .gitleaksignore.                        ║
+║  • Override (humans only): git commit --no-verify                    ║
+╚══════════════════════════════════════════════════════════════════════╝
+EOF
+  exit 1
+fi
+
+# Chain to a repo-local hook if one exists (git ignores .git/hooks/* when
+# core.hooksPath is set globally, so we run it ourselves).
+LOCAL_HOOK="$(git rev-parse --git-path hooks/pre-commit 2>/dev/null)"
+if [[ -n "$LOCAL_HOOK" && -x "$LOCAL_HOOK" && "$LOCAL_HOOK" != "$0" ]]; then
+  exec "$LOCAL_HOOK" "$@"
+fi
+
+exit 0
