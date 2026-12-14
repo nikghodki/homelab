@@ -46,8 +46,8 @@ connections:
 
 # Model entries (names, access, capabilities). A model without an entry is visible to admins only.
 models:
-  - id: qwen3.8-27b
-    name: Ask Me — direct (qwen3.8-27b)
+  - id: deepseek-v4-flash
+    name: Ask Me — direct (deepseek-v4-flash)
     access: public                          # every signed-in account
     description: Straight to the model through LiteLLM. Fast, no tools.
     capabilities: &caps
@@ -69,8 +69,8 @@ models:
     capabilities: *caps
 
 # Default model for new chats (the direct one)
-default_models: qwen3.8-27b
-model_order: [qwen3.8-27b, hermes.hermes-agent]
+default_models: deepseek-v4-flash
+model_order: [deepseek-v4-flash, hermes.hermes-agent]
 
 # Functions (files next to this one, in the same ConfigMap)
 functions:
