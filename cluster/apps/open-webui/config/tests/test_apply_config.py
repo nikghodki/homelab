@@ -63,8 +63,8 @@ def test_settings_contract():
     """The safety-relevant parts of settings.yaml."""
     models = {m["id"]: m for m in SETTINGS["models"]}
     assert models["hermes.hermes-agent"]["access"] == {"groups": ["admins"]}
-    assert models["qwen3.8-27b"]["access"] == "public"
-    assert SETTINGS["default_models"] == "qwen3.8-27b"
+    assert models["deepseek-v4-flash"]["access"] == "public"
+    assert SETTINGS["default_models"] == "deepseek-v4-flash"
     admins = [g for g in SETTINGS["groups"] if g["name"] == "admins"]
     assert admins and admins[0]["members"] == "admins"
     hermes = SETTINGS["connections"][1]
