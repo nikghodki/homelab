@@ -24,6 +24,7 @@ services:
       - ./homepage/services.yaml:/app/config/services.yaml:ro
       - ./homepage/widgets.yaml:/app/config/widgets.yaml:ro
       - ./homepage/bookmarks.yaml:/app/config/bookmarks.yaml:ro
+      - ./homepage/custom.js:/app/config/custom.js:ro
       - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
     # The in-cluster front door's LAN VIP (decision 0007); the Dell is a k3s node, so its kube-proxy answers for it.
     extra_hosts:
