@@ -83,10 +83,13 @@ When the Waveshare ESP32-S3-Touch-AMOLED-1.8 arrives, the firmware side is [xiao
    moves (no DHCP reservation yet), update `server.websocket`/`server.vision_explain` there and re-run.
 3. Wake word "hey kips": custom ESP-SR wake word (the firmware's wake word pipeline), or start from a stock
    wake word and swap later.
-4. Display: the six state clips (idle/happy/sleeping/talking/listening/thinking) are already pre-rendered as
-   JPEG sprite packs for the panel's native resolution (368×448, 10 fps, ~3.6 MB total, built 2026-12-15 from
-   the MiniMax H3 clips on the Mac in `~/workspace/esp32-mascot/`). The ESP32 cannot decode video — the sprite
-   loop is the display layer; wire the packs into the firmware's display assets.
+4. Display: the six state packs (idle/happy/sleeping/talking/listening/thinking) are committed in this repo at
+   `hosts/stacks/kips/sprites/` — 368×448 JPEG loops, 10 fps, 52 frames / 5.2 s each, ~3.0 MB total. These are
+   the **full-body** versions (2026-12-15 re-shoot: the first set was face-only, the creature's body was cut
+   off by the source framing). Builder: `hosts/stacks/kips/build-sprites.sh` (per-clip content-bbox crop →
+   panel aspect; source clips `mascot-fb-*.mp4` live on dgx-2 / `~/workspace/esp32-mascot/clips-fb/`, not in
+   the repo). The ESP32 cannot decode video — the sprite loop is the display layer; wire the packs into the
+   firmware's display assets.
 
 ## Voice and persona
 
