@@ -22,6 +22,7 @@ description: "Every service in the fleet in one table: URL, host, port, how it i
 | Isaac Sim (on demand) | `isaac.nghodki.ai` | dgx-1 | 8211 (gate), 49100 (loopback), 47998/udp | `isaacsim.yml` | Gatus `isaac.nghodki.ai`, `Isaac Sim gate refuses direct access` | [Simulation](../robotics/simulation.md) |
 | ComfyUI (MiniMax H3) | `comfy.nghodki.ai` | dgx-2 | 8189 (gate), 8188 (loopback) | `comfyui.yml` (gate); app by hand | Gatus `comfy.nghodki.ai`, `ComfyUI gate refuses direct access`, `ComfyUI app up` | [ComfyUI](comfyui.md) |
 | Home Assistant | `ha.nghodki.ai` | Jetson | 8123 | hand (container) | Gatus `Home Assistant (direct)`, `ha.nghodki.ai` | [Home Assistant](home-assistant.md) |
+| Kips (ESP32 mascot) | — (LAN only) | Jetson | 8001, 8003, 8880 (loopback) | `kips.yml` | deploy-time checks (runbooks/kips.md) | [Kips](kips.md) |
 | LiveKit, control center (voice retired, D26) | `controlcenter.nghodki.ai` | Jetson | 127.0.0.1:7880, 8200 | hand | none | [Voice](voice.md) |
 | restic rest-server | `backup.nghodki.ai:8000` | dgx-2 | 8000 | `backups.yml` | none | [Backup server](backup-server.md) |
 | Zenoh router | — | Jetson | 7447 | `robot.yml` | Gatus `Zenoh router` | [ROS 2 and Zenoh](../robotics/ros-zenoh.md) |

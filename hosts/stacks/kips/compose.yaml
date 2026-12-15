@@ -1,0 +1,44 @@
+# Kips — the embodied ESP32 mascot's server stack on the Jetson (runbooks/kips.md). Deployed by
+# hosts/playbooks/kips.yml to /opt/homelab/kips. Two containers, both host network:
+#   xiaozhi-server — the voice brain (VAD + ASR + LLM orchestration) and the OTA endpoint the
+#     board points at; config is the rendered override in ./xiaozhi-server/ (0600, holds keys).
+#   kokoro — local TTS (OpenAI-compatible /v1/audio/speech); the image bakes its models in, so
+#     there is nothing to provision or persist.
+# Pinned by digest: upgrades come as PRs that bump the digest (re-QC the voice after a Kokoro
+# bump; re-test a conversation after a server bump).
+# Ports on the host: 8001 ws (the OTA response hands the board this; :8000 is taken by Hermes),
+# 8003 OTA/HTTP, 8880 Kokoro — bound to loopback only (HOST env), so nothing on the LAN can
+# reach the voice endpoint.
+name: kips
+
+services:
+  xiaozhi-server:
+    container_name: xiaozhi-esp32-server
+    image: ghcr.io/xinnan-tech/xiaozhi-esp32-server:server_latest@sha256:5298a3b59bdb6606f61e12abbfaaefd648710ef8be383853bf487862a8bb0c8d
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: America/Los_Angeles
+    volumes:
+      # Single-file bind mount: the playbook role restarts this service when the file changes.
+      - ./xiaozhi-server/config.yaml:/opt/xiaozhi-esp32-server/data/.config.yaml:ro
+      # ASR model (playbook-provisioned) and the container's writable scratch.
+      - ./models:/opt/xiaozhi-esp32-server/models
+      - /etc/localtime:/etc/localtime:ro
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+
+  kokoro:
+    container_name: kips-kokoro
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest@sha256:1ab6449909d9c6256928343200e7fcb6cf6fcaf881ee00a9a907a6e1eb4813a8
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: America/Los_Angeles
+      HOST: 127.0.0.1        # loopback only; xiaozhi-server reaches it over the host network
+    deploy:
+      resources:
+        limits:
+          memory: 2g

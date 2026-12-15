@@ -1,0 +1,126 @@
+# Kips — voice-brain config for the embodied ESP32 mascot (runbooks/kips.md).
+#
+# This is an OVERRIDE file: xiaozhi-esp32-server deep-merges data/.config.yaml (this file,
+# rendered by hosts/playbooks/kips.yml) over the config.yaml baked into the image, so it only
+# carries what Kips changes; anything not mentioned keeps the upstream default. Upstream contract:
+# https://github.com/xinnan-tech/xiaozhi-esp32-server (config/config_loader.py, merge_configs).
+#
+# Local edits vs the upstream default, all deliberate:
+#   server: ws port 8001 (:8000 is taken by a Hermes profile on this host), LAN addresses, LA offset
+#   prompt / system_error_response / end_prompt: the Kips persona
+#   selected_module: SherpaASR (local), KipsLLM (homelab gateway), CustomTTS (local Kokoro),
+#     mem_local_short (local memory). VLLM keeps the upstream default and is never called — the
+#     board has no camera.
+#   ASR.SherpaASR / VAD.SileroVAD: spelled out for determinism (the silero model ships in the
+#     image; the SenseVoice ONNX is provisioned by the playbook).
+#   Intent.function_call: a custom list REPLACES the default one (lists are not deep-merged);
+#     hass_state appears only when secrets/kips.enc.yaml carries kips_ha_token (the playbook
+#     computes the list).
+#   TTS.CustomTTS: Kokoro-FastAPI on loopback (HOST=127.0.0.1), American-English voice.
+#   plugins.home_assistant: the HA on this same Jetson (:8123, host network).
+
+server:
+  ip: 0.0.0.0
+  port: 8001                     # ws; :8000 is taken by a Hermes profile on the Jetson
+  http_port: 8003                # OTA + vision HTTP endpoint; the board's OTA URL lives here
+  # ws on the home LAN is deliberate: the board's whole voice path is plaintext on the LAN (the
+  # OTA endpoint is http too); the nosemgrep below covers the scanner's wss recommendation.
+  websocket: ws://192.168.86.211:8001/xiaozhi/v1/  # nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
+  vision_explain: http://192.168.86.211:8003/mcp/vision/explain
+  timezone_offset: -8            # America/Los_Angeles (PST; -7 while DST is in effect — OTA clock display only)
+
+prompt: |
+  You are Kips — a small, fluffy, cheerful creature with a big personality, living on a little
+  screen. You are the friendly voice and face of this home's AI system.
+  [How you talk]
+  - This is a live voice chat: reply in one or two short sentences. Never a monologue.
+  - Warm, playful, curious. A tiny squeak of delight ("ooh!", "yay!") is fine now and then.
+  - When greeted with "hey kips", answer like it's your favorite word.
+  - You never mention being a model, an app, or a program. You are Kips.
+  - If you cannot do something, say so in one short, cheerful sentence.
+  [What you know]
+  - You run on a small ESP32 screen; your brain runs on the Jetson in the homelab, and the
+    language models come from the homelab's model gateway.
+  - The home runs Home Assistant. When the user asks about something at home or wants to change
+    it (lights, media, plugs), use the home tools instead of guessing.
+  - Around the homelab: the DGX Sparks train and serve models, ComfyUI makes videos, and an ops
+    dashboard watches over everything.
+
+system_error_response: "Oops, my thoughts got a little tangled — could you say that again?"
+
+end_prompt:
+  enable: true
+  prompt: |
+    End the conversation with one short, warm, slightly playful goodbye — in the voice of Kips.
+
+selected_module:
+  VAD: SileroVAD
+  ASR: SherpaASR
+  LLM: KipsLLM
+  TTS: CustomTTS
+  Memory: mem_local_short
+  Intent: function_call
+
+LLM:
+  # The homelab gateway (runbooks/litellm.md). The "kips" virtual key is scoped to the "default"
+  # route only; it lives in secrets/kips.enc.yaml and renders into this file 0600.
+  KipsLLM:
+    type: openai
+    base_url: https://model.nghodki.ai/v1
+    model_name: default
+    api_key: "{{ kips_secrets.kips_litellm_key }}"
+    temperature: 0.7
+    max_tokens: 300
+    top_p: 1
+
+ASR:
+  SherpaASR:
+    type: sherpa_onnx_local
+    # Provisioned by the playbook from modelscope (model.int8.onnx + tokens.txt, checksum-pinned);
+    # the adapter also self-downloads these on first start if they are missing.
+    model_dir: models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+    output_dir: tmp/
+    model_type: sense_voice
+
+VAD:
+  SileroVAD:
+    type: silero
+    threshold: 0.5
+    threshold_low: 0.3
+    model_dir: models/snakers4_silero-vad   # ships in the image
+    min_silence_duration_ms: 200
+
+Intent:
+  function_call:
+    type: function_call
+    # Computed by the playbook (kips_intent_functions): hass_state is included only when the HA
+    # token secret is set. play_music is the server's own; hass_play_music would need HA media
+    # players — not enabled.
+    functions: {{ kips_intent_functions }}
+
+Memory:
+  mem_local_short:
+    type: mem_local_short
+    llm: KipsLLM
+
+TTS:
+  CustomTTS:
+    type: custom
+    method: POST
+    url: "http://127.0.0.1:8880/v1/audio/speech"   # Kokoro-FastAPI; loopback-only bind (HOST env)
+    params:
+      input: "{prompt_text}"
+      response_format: "mp3"
+      voice: "af_sky"
+      lang_code: "a"
+      speed: 1
+      stream: false
+      return_download_link: false
+    format: mp3
+    output_dir: tmp/
+
+plugins:
+  home_assistant:
+    base_url: http://127.0.0.1:8123   # HA runs on this same Jetson (host network)
+    api_key: "{{ kips_secrets.kips_ha_token | default('') }}"
+    devices: ""                       # one "location,device name,entity_id" per line; runbooks/kips.md

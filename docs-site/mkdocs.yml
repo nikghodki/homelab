@@ -178,6 +178,7 @@ nav:
           - services/mlflow.md
           - services/comfyui.md
           - services/home-assistant.md
+          - services/kips.md
           - services/voice.md
           - services/backup-server.md
       - Agents and AI:
