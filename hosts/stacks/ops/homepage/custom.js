@@ -13,7 +13,11 @@
 // No alpha channel, no keying shader: plain h264 mp4, universal browser support.
 //
 // States: idle (default), happy (random 5 s bursts every 25-50 s), sleeping (23:00-07:00
-// local). Crossfade is a 0.6 s opacity swap; only the active clip plays. prefers-reduced-
+// local). Mouse reaction: moving the pointer near the creature (or clicking on it) switches
+// it to the happy clip — it even wakes from its night sleep — and ~1.5 s after the pointer
+// leaves it settles back to the scheduled state. Detection is geometric hit-testing on the
+// document; the holder stays pointer-events:none, so dashboard clicks are never blocked.
+// Crossfade is a 0.6 s opacity swap; only the active clip plays. prefers-reduced-
 // motion parks a static idle frame; hidden tabs pause everything; if the clips can't load
 // (CDN down) the holder hides itself and the dashboard is unaffected.
 //
@@ -35,6 +39,8 @@
   var SLEEP_FROM = 23;        // local hours the creature sleeps
   var SLEEP_TO = 7;
   var CHECK_MS = 60000;       // re-evaluate the sleep schedule this often
+  var REACT_MARGIN = 12;      // px of forgiveness around the holder for pointer reactions
+  var REACT_LEAVE_MS = 1500;  // linger after the pointer leaves before settling back
 
   function mount() {
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -127,6 +133,45 @@
         show(current);
       }
     });
+
+    // Mouse reaction: geometric hit-testing on the document (the holder stays
+    // pointer-events:none, so clicks pass through to whatever is underneath).
+    // Pointer near the creature, or a click on it → happy clip (loops while the
+    // pointer stays near; wakes it from the night sleep). Pointer leaves →
+    // REACT_LEAVE_MS later, settle back to the scheduled state.
+    var rect = null;
+    var leaveTimer = null;
+    var resizeTimer = null;
+    var hovering = false;
+    function measure() { rect = holder.getBoundingClientRect(); }
+    measure();
+    window.addEventListener("resize", function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(measure, 350);
+    });
+    function overMascot(e) {
+      if (!rect) measure();
+      return e.clientX >= rect.left - REACT_MARGIN && e.clientX <= rect.right + REACT_MARGIN &&
+             e.clientY >= rect.top - REACT_MARGIN && e.clientY <= rect.bottom + REACT_MARGIN;
+    }
+    function reactOn() {
+      clearTimeout(leaveTimer);
+      if (current !== "happy") show("happy");
+    }
+    function reactOff() {
+      clearTimeout(leaveTimer);
+      leaveTimer = setTimeout(function () {
+        if (current === "happy") show(wantState());
+      }, REACT_LEAVE_MS);
+    }
+    document.addEventListener("mousemove", function (e) {
+      var over = overMascot(e);
+      if (over && !hovering) { hovering = true; reactOn(); }
+      else if (!over && hovering) { hovering = false; reactOff(); }
+    }, { passive: true });
+    document.addEventListener("click", function (e) {
+      if (overMascot(e)) reactOn();
+    }, true);
   }
 
   function whenReady(fn) {
