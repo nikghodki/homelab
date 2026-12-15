@@ -23,7 +23,9 @@ server:
   ip: 0.0.0.0
   port: 8001                     # ws; :8000 is taken by a Hermes profile on the Jetson
   http_port: 8003                # OTA + vision HTTP endpoint; the board's OTA URL lives here
-  websocket: ws://192.168.86.211:8001/xiaozhi/v1/   # the address OTA hands the board (LAN)
+  # ws on the home LAN is deliberate: the board's whole voice path is plaintext on the LAN (the
+  # OTA endpoint is http too); the nosemgrep below covers the scanner's wss recommendation.
+  websocket: ws://192.168.86.211:8001/xiaozhi/v1/  # nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket
   vision_explain: http://192.168.86.211:8003/mcp/vision/explain
   timezone_offset: -8            # America/Los_Angeles (PST; -7 while DST is in effect — OTA clock display only)
 
