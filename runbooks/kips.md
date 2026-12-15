@@ -22,6 +22,27 @@ pending the hardware** (see "The board").
 | Home control | `hass_state` tool → the Home Assistant on this same Jetson (`http://127.0.0.1:8123`); active once `kips_ha_token` is set |
 | Persona | the `prompt` block in the config template; the creature's clips/sprite packs live outside this repo (`~/workspace/esp32-mascot/` on the Mac) |
 
+## Provenance and security review (2026-12-15)
+
+The stack pulls from Chinese-origin projects, so it was reviewed before the board arrives
+(requested 2026-12-15; findings below are why this stack is trusted on the LAN):
+
+| Component | Origin | What was checked |
+|---|---|---|
+| `xiaozhi-esp32-server` image | Chinese project (xinnan-tech, 11.6k★, MIT) | Source audited at the exact running version — the server's startup banner says `0.9.9`, which is tag `v0.9.9` of the public repo. No phone-home: every external URL in the code is an opt-in provider integration (aliyun/tencent/openai/dify/tavily/…) that is only called when configured, and none are. The report/telemetry paths (`enqueue_tool_report`, TTS upload) only run when `read_config_from_api` (the remote console) is enabled — it is not. No `eval`/`exec`/`pickle`/`unsafe_load` in the server code. Image has no shell tools (no curl/wget/nc/sshd), no init system — one python process. Built from the public Dockerfile by the project's GitHub Actions; the base image sets a zh_CN locale and an Aliyun pip mirror **at build time** (mirror = PyPI contents; rebuilding from source removes even that — option, not needed now) |
+| ASR model (ModelScope `pengzhendong/…`) | Chinese hub, Alibaba's open-weight SenseVoice, k2-fsa's sherpa conversion | **Byte-identical to the k2-fsa HuggingFace publication** (`csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17`): `model.int8.onnx` sha256 `c71f0ce0…` and `tokens.txt` sha256 `f449eb28…` both match. The playbook pins those checksums; the server's auto-download path only fires if the files go missing |
+| `kokoro-fastapi-cpu` image | **Canadian** (remsky, 5.8k★, Apache-2.0) | OCI label ties the digest to commit `f2a5270` (v0.10.0, built 2026-11-08); models baked in at build time from the open-weight Kokoro-82M |
+| Suspicious-looking pip packages | both legitimate | `httpx2` = pydantic org (Tom Christie, the original httpx author); `modelscope-hub` = the official ModelScope client |
+| Runtime behavior | — | Idle egress: zero connections beyond LAN/tailnet. Listeners: 8001/8003 (one python process) and 8880 loopback-only. In conversation the only outbound call is the configured gateway |
+| Firmware (board phase) | Chinese project (78/xiaozhi-esp32, 34.7k★, MIT) | **The stock firmware connects to the xiaozhi.me cloud by default** — our build must repoint the OTA endpoint at `http://192.168.86.211:8003` and skip the cloud-side MCP; review firmware egress when flashing |
+
+Known exposure, accepted for a home LAN: the OTA (8003) and ws (8001) endpoints bind 0.0.0.0 with
+`server.auth.enabled: false` — any LAN device could register and talk to the assistant (home control
+stays gated behind the unset `kips_ha_token`). Hardening options when the board arrives: enable
+`server.auth` with an `allowed_devices` MAC whitelist, and/or nft rules pinning 8001/8003 to the board
+(same pattern as the LAN ingress guards). Both images are covered by the nightly trivy scan, which
+greps every `image@sha256` pin under `hosts/`.
+
 ## Deploy
 
 ```bash
