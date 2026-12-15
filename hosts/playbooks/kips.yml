@@ -37,7 +37,9 @@
         mode: "0644"
         force: false   # the stat guard above decides; the checksum verifies what is downloaded
       loop: "{{ kips_model_stat.results }}"
-      when: not item.stat.exists
+      # not item.stat.exists decides the download; check mode never creates the folder the
+      # download needs, so the whole task stands down there (found by the --check pre-run).
+      when: not ansible_check_mode and not item.stat.exists
       loop_control: {label: "{{ item.item }}"}
 
 - name: Kips (the stack)
