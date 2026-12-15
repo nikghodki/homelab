@@ -42,9 +42,11 @@
     holder.id = "mascot";
     holder.title = "Homelab mascot";
     holder.setAttribute("aria-hidden", "true");
+    // The holder NEEDS an explicit height: the videos are position:absolute and give the
+    // parent no height — without it the whole stack renders below the viewport (bug, #226).
     holder.style.cssText =
-      "position:fixed;right:16px;bottom:8px;width:" + WIDTH + "px;z-index:2147483000;" +
-      "pointer-events:none;mix-blend-mode:screen;opacity:0.97;";
+      "position:fixed;right:16px;bottom:8px;width:" + WIDTH + "px;height:" + Math.round(WIDTH * 356 / 640) + "px;" +
+      "z-index:2147483000;pointer-events:none;mix-blend-mode:screen;opacity:0.97;";
 
     var vids = {};
     var names = ["idle", "happy", "sleeping"];
