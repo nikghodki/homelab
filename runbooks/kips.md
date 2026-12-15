@@ -58,8 +58,8 @@ When the Waveshare ESP32-S3-Touch-AMOLED-1.8 arrives, the firmware side is [xiao
 1. Build from branch `release/v6.1` (the `v6.1` tag has a C3 Wi-Fi bug; the board needs ESP-IDF ≥ 6.0.1) with
    the Waveshare target selected; identify the panel revision first (the project's board_check helps).
 2. Point the firmware's OTA endpoint at `http://192.168.86.211:8003` — the server then hands the board the ws
-   address (`ws://192.168.86.211:8001/xiaozhi/v1/`) and the Kips config. If the Jetson's IP moves (no DHCP
-   reservation yet), update `server.websocket`/`server.vision_explain` in the config template and re-run.
+   address (port 8001; see `server.websocket` in the config template) and the Kips config. If the Jetson's IP
+   moves (no DHCP reservation yet), update `server.websocket`/`server.vision_explain` there and re-run.
 3. Wake word "hey kips": custom ESP-SR wake word (the firmware's wake word pipeline), or start from a stock
    wake word and swap later.
 4. Display: the six state clips (idle/happy/sleeping/talking/listening/thinking) are already pre-rendered as
