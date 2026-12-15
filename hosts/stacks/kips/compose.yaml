@@ -22,8 +22,10 @@ services:
     volumes:
       # Single-file bind mount: the playbook role restarts this service when the file changes.
       - ./xiaozhi-server/config.yaml:/opt/xiaozhi-esp32-server/data/.config.yaml:ro
-      # ASR model (playbook-provisioned) and the container's writable scratch.
-      - ./models:/opt/xiaozhi-esp32-server/models
+      # The ASR model the playbook provisions. Mount the SUB-DIR, not ./models: a whole-directory
+      # mount masks the image's own models/ — Silero VAD ships in the image and the server
+      # crash-loops without it (found the hard way, 2026-12-15).
+      - ./models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17:/opt/xiaozhi-esp32-server/models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
       - /etc/localtime:/etc/localtime:ro
     deploy:
       resources:

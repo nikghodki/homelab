@@ -90,9 +90,13 @@ docker logs -f kips-kokoro              # TTS requests
 curl http://127.0.0.1:8880/health       # TTS up?
 ```
 
-- **Server crash-loops at startup**: almost always the ASR model — check
-  `/opt/homelab/kips/models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/{model.int8.onnx,tokens.txt}`
-  exist; the playbook re-downloads them if not (or the adapter self-downloads, which needs modelscope reachability).
+- **Server crash-loops at startup**: two usual suspects, both seen on the first deploy (2026-12-15):
+  - `NoSuchFile … silero_vad.onnx` — the models mount masks the image's own `models/` dir. Compose must
+    mount the sherpa SUB-DIR (it does); never widen it to `./models` — Silero VAD ships in the image.
+  - ASR model missing — check
+    `/opt/homelab/kips/models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/{model.int8.onnx,tokens.txt}`
+    exist; the playbook re-downloads them if not (or the adapter self-downloads, which needs modelscope
+    reachability). The stack dir is root 0750, so inspect with sudo.
 - **Config change had no effect**: the config is a single-file bind mount; the playbook restarts the service
   when the rendered file changes. If you edited it by hand on the host, `docker restart xiaozhi-esp32-server`.
 - **Kips ignores home questions**: `kips_ha_token` empty (the playbook prints a warning) or the tool list stale —
