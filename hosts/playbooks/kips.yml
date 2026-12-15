@@ -1,0 +1,93 @@
+# Kips — the embodied ESP32 mascot's server stack on the Jetson (runbooks/kips.md): xiaozhi-
+# esp32-server (voice brain + OTA endpoint) and Kokoro-FastAPI (local TTS), deployed by the
+# compose_stack role. The ASR model is provisioned here because the voice brain loads it at
+# startup; everything else (the image's bundled Silero VAD, Kokoro's baked-in models) needs no
+# provisioning. The board itself is flashed and pointed at the OTA endpoint per the runbook.
+# Always --check --diff first.
+- name: Kips (models first — the voice brain needs them at startup)
+  hosts: jetson_group
+  become: true
+  vars:
+    kips_asr_model_dir: /opt/homelab/kips/models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+    # modelscope repo the server's SherpaASR adapter itself downloads from (pengzhendong/
+    # sherpa-onnx-sense-voice-zh-en-ja-ko-yue); the playbook pins the same files by checksum.
+    kips_model_checksums:
+      model.int8.onnx: "sha256:c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"
+      tokens.txt: "sha256:f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
+  tasks:
+    - name: The models folder exists
+      ansible.builtin.file:
+        path: "{{ kips_asr_model_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Are the ASR model files already there
+      ansible.builtin.stat:
+        path: "{{ kips_asr_model_dir }}/{{ item }}"
+      loop: "{{ kips_model_checksums | list }}"
+      register: kips_model_stat
+
+    - name: Download the missing ASR model file (one time, ~228 MB)
+      ansible.builtin.get_url:
+        url: "https://modelscope.cn/models/pengzhendong/sherpa-onnx-sense-voice-zh-en-ja-ko-yue/resolve/master/{{ item.item }}"
+        dest: "{{ kips_asr_model_dir }}/{{ item.item }}"
+        checksum: "{{ kips_model_checksums[item.item] }}"
+        mode: "0644"
+        force: false   # the stat guard above decides; the checksum verifies what is downloaded
+      loop: "{{ kips_model_stat.results }}"
+      when: not item.stat.exists
+      loop_control: {label: "{{ item.item }}"}
+
+- name: Kips (the stack)
+  hosts: jetson_group
+  become: true
+  pre_tasks:
+    - name: Load the Kips secrets (gateway key, HA token) from SOPS
+      community.sops.load_vars:
+        file: "{{ playbook_dir }}/../../secrets/kips.enc.yaml"
+        name: kips_secrets
+      no_log: true
+  vars:
+    # The function list REPLACES the upstream default (lists are not deep-merged). play_music and
+    # handle_exit_intent load automatically; the rest (web_search, get_weather, ...) can be added
+    # here once their keys are sorted — see runbooks/kips.md. hass_state joins when the HA token
+    # secret exists, so Kips can see and switch Home Assistant devices.
+    kips_ha_token_set: "{{ (kips_secrets.kips_ha_token | default('') | length) > 0 }}"
+    kips_intent_functions: >-
+      {{ (['hass_state'] if kips_ha_token_set | bool else []) | to_json }}
+  roles:
+    - role: compose_stack
+      vars:
+        compose_stack_name: kips
+        compose_stack_src: "{{ playbook_dir }}/../stacks/kips"
+        compose_stack_private_templates:
+          xiaozhi-server: 0   # the container runs as root; the config holds the gateway key
+  tasks:
+    - name: The Home Assistant token is not set yet — Kips runs without home control
+      ansible.builtin.debug:
+        msg: >-
+          kips_ha_token is empty in secrets/kips.enc.yaml: the hass_state tool is out of the
+          function list. Create a long-lived token in HA and add it per runbooks/kips.md, then
+          re-run this playbook.
+      when: not kips_ha_token_set | bool
+
+    # The two checks below are the real gates: a crash-looping xiaozhi-server never opens 8001,
+    # and a broken Kokoro never answers /health — both fail the play with retries.
+    - name: The ws port is listening
+      ansible.builtin.wait_for:
+        port: 8001
+        host: 127.0.0.1
+        timeout: 90
+      when: not ansible_check_mode
+
+    - name: Kokoro is healthy on loopback
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8880/health
+        status_code: 200
+      register: kips_kokoro
+      until: kips_kokoro.status == 200
+      retries: 24
+      delay: 5
+      when: not ansible_check_mode
