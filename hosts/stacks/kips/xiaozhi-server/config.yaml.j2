@@ -103,9 +103,17 @@ Memory:
     type: mem_local_short
     llm: KipsLLM
 
+# Kokoro on CPU can exceed the 15 s default on long replies (seen 2026-12-15: a long
+# answer timed out repeatedly and reached the board as "speaking" with no audio).
+tts_timeout: 60
+
 TTS:
   CustomTTS:
     type: custom
+    # Fills the prompt template's {{language}}. Unset, it defaults to 中文 — and the
+    # template's CRITICAL language rule then fights the English persona (occasional
+    # Chinese replies, seen 2026-12-15).
+    language: English
     method: POST
     url: "http://127.0.0.1:8880/v1/audio/speech"   # Kokoro-FastAPI; loopback-only bind (HOST env)
     params:
