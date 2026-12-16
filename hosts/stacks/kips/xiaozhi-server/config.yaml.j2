@@ -90,7 +90,11 @@ VAD:
     threshold: 0.5
     threshold_low: 0.3
     model_dir: models/snakers4_silero-vad   # ships in the image
-    min_silence_duration_ms: 200
+    # Silence required to end a speech segment. The server default is 1000; an
+    # earlier 200 here cut the user off mid-sentence at every thinking pause
+    # (2026-12-15: "does not look like real conversation"). 1500 ms tolerates
+    # ~1 s pauses; the Hermes agent latency dominates anyway.
+    min_silence_duration_ms: 1500
 
 Intent:
   function_call:
