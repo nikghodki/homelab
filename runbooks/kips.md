@@ -105,6 +105,15 @@ After a `xiaozhi-esp32-server` bump, diff its new default `config.yaml` against 
 (the override is deep-merged, so only changed defaults can bite); after a Kokoro bump, re-test a conversation.
 `server_latest` is a moving tag upstream — the digest is the pin, the tag is decoration.
 
+**CA bundle (regenerate on any server-image bump):** the gateway's certificate is signed by the homelab
+web CA, which the server container's trust store doesn't carry — without a fix, every LLM call fails with
+a bare "Connection error" and Kips answers with the canned error line. `hosts/stacks/kips/certs/ca-bundle.crt`
+is the container image's Debian CA bundle **plus** `cluster/apps/litellm/proxy/web-ca.crt`, mounted at
+`/etc/ssl/homelab-ca-bundle.crt` and pointed at by `SSL_CERT_FILE` (compose). Because the image is
+digest-pinned, the Debian half of the bundle is frozen — but when you do bump the digest, rebuild the
+bundle from the new image (`docker cp <container>:/etc/ssl/certs/ca-certificates.crt` + append the web CA)
+so public-CAS trust doesn't go stale.
+
 ## Troubleshooting
 
 ```bash

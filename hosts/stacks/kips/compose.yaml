@@ -19,9 +19,13 @@ services:
     network_mode: host
     environment:
       TZ: America/Los_Angeles
+      # Trust the homelab web CA (signs model.nghodki.ai) for the LLM gateway;
+      # bundle = image CAs + homelab CA so nothing else loses trust.
+      SSL_CERT_FILE: /etc/ssl/homelab-ca-bundle.crt
     volumes:
       # Single-file bind mount: the playbook role restarts this service when the file changes.
       - ./xiaozhi-server/config.yaml:/opt/xiaozhi-esp32-server/data/.config.yaml:ro
+      - ./certs/ca-bundle.crt:/etc/ssl/homelab-ca-bundle.crt:ro
       # The ASR model the playbook provisions. Mount the SUB-DIR, not ./models: a whole-directory
       # mount masks the image's own models/ — Silero VAD ships in the image and the server
       # crash-loops without it (found the hard way, 2026-12-15).
