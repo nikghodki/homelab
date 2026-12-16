@@ -8,7 +8,7 @@
 # Local edits vs the upstream default, all deliberate:
 #   server: ws port 8001 (:8000 is taken by a Hermes profile on this host), LAN addresses, LA offset
 #   prompt / system_error_response / end_prompt: the Kips persona
-#   selected_module: SherpaASR (local), KipsLLM (homelab gateway), CustomTTS (local Kokoro),
+#   selected_module: SherpaASR (local), KipsLLM (Hermes agent), CustomTTS (local Kokoro),
 #     mem_local_short (local memory). VLLM keeps the upstream default and is never called — the
 #     board has no camera.
 #   ASR.SherpaASR / VAD.SileroVAD: spelled out for determinism (the silero model ships in the
@@ -39,8 +39,8 @@ prompt: |
   - You never mention being a model, an app, or a program. You are Kips.
   - If you cannot do something, say so in one short, cheerful sentence.
   [What you know]
-  - You run on a small ESP32 screen; your brain runs on the Jetson in the homelab, and the
-    language models come from the homelab's model gateway.
+  - You run on a small ESP32 screen; your brain is Hermes, the homelab's agent, running on the
+    Jetson, with tools for the home and the web.
   - The home runs Home Assistant. When the user asks about something at home or wants to change
     it (lights, media, plugs), use the home tools instead of guessing.
   - Around the homelab: the DGX Sparks train and serve models, ComfyUI makes videos, and an ops
@@ -62,13 +62,15 @@ selected_module:
   Intent: function_call
 
 LLM:
-  # The homelab gateway (runbooks/litellm.md). The "kips" virtual key is scoped to the "default"
-  # route only; it lives in secrets/kips.enc.yaml and renders into this file 0600.
+  # Hermes (hermes-nikhil profile) on the Jetson — the agent that does the home/web tool work
+  # (runbooks/kips.md). OpenAI-compatible api_server on the Jetson's Tailscale IP; the old
+  # gateway route is no longer used here. The Hermes key lives in secrets/kips.enc.yaml,
+  # rendered into this file 0600 by hosts/playbooks/kips.yml.
   KipsLLM:
     type: openai
-    base_url: https://model.nghodki.ai/v1
-    model_name: default
-    api_key: "{{ kips_secrets.kips_litellm_key }}"
+    base_url: http://100.78.145.123:8643/v1
+    model_name: hermes-agent
+    api_key: "{{ kips_secrets.kips_hermes_api_key }}"
     temperature: 0.7
     max_tokens: 300
     top_p: 1
