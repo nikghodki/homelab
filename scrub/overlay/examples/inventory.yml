@@ -1,0 +1,50 @@
+# Example fleet inventory — copy to hosts/inventory.yml and adapt.
+# Run Ansible from the first k3s server (node-1), from the hosts/ folder.
+#
+# Groups drive which roles land where. The minimum viable AI lab is node-1
+# alone (comment out node-2/node-3 and the observe/backup/alerting splits);
+# three nodes is the sweet spot: control plane + gateway, observability +
+# backups, agents or GPU. The original fleet this repo was scrubbed from ran
+# two DGX Spark GPU nodes, a Jetson, a laptop and a Pi.
+all:
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+  children:
+    # k3s: node-1 starts the cluster, the others join (runbooks/k3s.md).
+    k3s:
+      children:
+        k3s_servers:
+          hosts:
+            node-1:
+              ansible_connection: local   # Ansible runs from node-1 itself
+              ansible_user: labadmin
+            node-2:
+              ansible_host: 192.168.1.11
+              ansible_user: labadmin
+        k3s_agents:
+          hosts:
+            node-3:
+              ansible_host: 192.168.1.12
+              ansible_user: labadmin
+    # LiteLLM, the model/MCP gateway (cluster/apps/litellm, runbooks/litellm.md)
+    litellm:
+      hosts:
+        node-1:
+    # NATS, the message bus between agents and services
+    bus:
+      hosts:
+        node-1:
+    # Observability stack: VictoriaMetrics, Loki, Tempo, Grafana (hosts/stacks/observe)
+    observe:
+      hosts:
+        node-2:
+    # restic rest-server + server-side prune (hosts/roles/restic_backup; runbooks cover restore)
+    backup_server:
+      hosts:
+        node-2:
+    # The always-on box running the alerting path (Gatus + ntfy, runbooks/alerting.md)
+    alerting:
+      hosts:
+        node-3:
+    # The web front door (cluster/platform/edge) wants two or more nodes;
+    # see examples/README.md before adding an "edge" group.

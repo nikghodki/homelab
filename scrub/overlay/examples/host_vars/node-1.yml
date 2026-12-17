@@ -1,0 +1,15 @@
+# Example host vars for node-1 (the first k3s server / control node).
+# Copy to hosts/host_vars/node-1.yml. The scrubbed originals in
+# hosts/host_vars/ show the fuller shape: restic excludes and SQLite
+# snapshots, AIBOM scan config, k3s labels/taints and memory guards.
+
+# k3s: node-1 starts the cluster (roles/k3s_node reads these)
+k3s_cluster_init: true
+k3s_node_ip: 192.168.1.10
+k3s_node_external_ip: 192.168.1.10
+
+# restic backups (roles/restic_backup; the backup server pulls or pushes per
+# your topology). Keep the repo checkout and the k3s etcd snapshots at minimum.
+restic_backup_paths:
+  - /opt/homelab
+  - /var/lib/rancher/k3s/server/db/snapshots
