@@ -4,7 +4,8 @@
 The live repo is real infrastructure: real hosts, IPs, domains and
 SOPS-encrypted secrets. This script copies the repo's *tracked* files into a
 fresh output directory while applying the placeholder substitutions, deletions,
-line strips and block strips defined in mapping.toml, then copies the
+line strips, block strips and file-scoped rewrites defined in mapping.toml,
+then copies the
 public-only overlay (scrub/overlay/: QUICKSTART, examples/, the community
 README - files that exist only in the public repo) on top, and verifies the
 result:
@@ -91,6 +92,9 @@ def scrub_tree(repo: Path, out: Path, mapping: dict, overlay: Path | None = None
               for s in mapping.get("strip", [])]
     block_strips = [(glob_to_regex(b["file"]), re.compile(b["start"]), re.compile(b["end"]),
                      b.get("reason", "")) for b in mapping.get("strip_block", [])]
+    rewrites = [(glob_to_regex(r["file"]),
+                 re.compile(r["find"], re.DOTALL if r.get("dotall") else 0),
+                 r["replace"], r.get("reason", "")) for r in mapping.get("rewrite", [])]
     subs = []
     for r in mapping.get("substitute", []):
         if r.get("type") == "regex":
@@ -100,7 +104,7 @@ def scrub_tree(repo: Path, out: Path, mapping: dict, overlay: Path | None = None
 
     report = {"copied": 0, "changed": 0, "binary": 0, "missing": 0,
               "excluded": 0, "deleted": {}, "sub_counts": {}, "strip_counts": {},
-              "overlay": 0}
+              "rewrite_counts": {}, "overlay": 0}
 
     for rel in tracked_files(repo):
         src = repo / rel
@@ -133,6 +137,14 @@ def scrub_tree(repo: Path, out: Path, mapping: dict, overlay: Path | None = None
             text, n = pat.subn(repl, text)
             if n:
                 report["sub_counts"][label] = report["sub_counts"].get(label, 0) + n
+                changed = True
+        for file_pat, rw_pat, rw_repl, rw_reason in rewrites:
+            if file_pat.match(rel):
+                text, n = rw_pat.subn(rw_repl, text)
+                if n == 0:
+                    raise ScrubError(f"rewrite {rw_reason!r} did not match in {rel} - the "
+                                     "upstream text changed; update mapping.toml")
+                report["rewrite_counts"][rw_reason] = report["rewrite_counts"].get(rw_reason, 0) + n
                 changed = True
         for file_pat, line_pat, strip_reason in strips:
             if file_pat.match(rel):
@@ -276,6 +288,8 @@ def main(argv: list[str] | None = None) -> int:
             log(f"    {n:5d}  {label}")
     for reason, n in sorted(report["strip_counts"].items()):
         log(f"  stripped {n:3d} line(s): {reason}")
+    for reason, n in sorted(report["rewrite_counts"].items()):
+        log(f"  rewrote {n:3d} match(es): {reason}")
     if warns:
         log("warnings (dangling references, not fatal):")
         for w in warns:

@@ -127,6 +127,9 @@ reason = "scope: kips mascot excluded"
 [[delete]]
 glob = "docs-site/content/docs/services/kips.md"
 reason = "scope: kips mascot excluded"
+[[delete]]
+glob = "docs-site/content/docs/agents/picoclaw.md"
+reason = "scope: picoclaw is the robot agent's page"
 
 # --- secrets and certificates: encrypted/issued for THIS fleet, a fork cannot
 # use them; the quickstart (planned) replaces them with generate-your-own flows ---
@@ -159,8 +162,8 @@ reason = "personal history diary"
 # text, one line per match. ---
 [[strip]]
 file = "docs-site/mkdocs.yml"
-pattern = "(?i)robotics|kips"
-reason = "robotics/kips nav entries"
+pattern = "(?i)robotics|kips|picoclaw"
+reason = "robotics/kips/picoclaw nav entries"
 [[strip]]
 file = "docs-site/content/docs/services/index.md"
 pattern = "(?i)kips|isaac|zenoh|safety governor"
@@ -187,6 +190,60 @@ file = ".github/workflows/pr-checks.yml"
 start = '^\s*- name: (Robot|Policy shadow|Sim job)'
 end = '^\s*- name: |^\s{0,4}\S'
 reason = "robot test steps (robots/ tree is out of scope)"
+
+# --- rewrites: file-scoped prose edits for the snapshot, applied AFTER the
+# substitutions. Strict: a rule that no longer matches fails the run, so docs
+# changing upstream can't leave a stale rule behind silently. Anchored regexes
+# (unique start ... unique end) rather than exact text, so minor rewrapping
+# doesn't break them - real changes still fail loudly. ---
+[[rewrite]]
+file = "docs-site/content/docs/overview/flows.md"
+find = '\n## A robot command and an e-stop.*'
+replace = ""
+dotall = true
+reason = "robot command / e-stop section (robotics out of scope)"
+[[rewrite]]
+file = "docs-site/content/docs/services/mlflow.md"
+find = '`robots/sim/mujoco/train_ppo\.py`.*?182 k steps/s\.\n'
+replace = ""
+dotall = true
+reason = "simulation-experiment paragraph (robotics out of scope)"
+[[rewrite]]
+file = "docs-site/content/docs/hosts/dgx-2.md"
+find = '- Sim jobs: `mem_limit: 16g`.*?See \[Simulation\]\(\.\./robotics/simulation\.md\)\.\n'
+replace = ""
+dotall = true
+reason = "sim-jobs bullet (robotics out of scope)"
+[[rewrite]]
+file = "docs-site/content/docs/hosts/dgx-2.md"
+find = 'leaving about\s+27 GiB available before any sim job\.'
+replace = 'leaving about 27 GiB available.'
+reason = "sim-job wording in the memory bullet"
+[[rewrite]]
+file = "docs-site/content/docs/security/index.md"
+find = '; robot safety governor \(\[Safety governor\]\(\.\./robotics/safety-governor\.md\)\)'
+replace = ""
+reason = "robot safety-governor cell fragment (robotics out of scope)"
+[[rewrite]]
+file = "docs-site/content/docs/agents/index.md"
+find = '\| \[picoclaw\]\(picoclaw\.md\).*\n'
+replace = ""
+reason = "picoclaw table row (page deleted with the robotics scope)"
+[[rewrite]]
+file = "docs-site/content/docs/decisions/known-limits.md"
+find = '\| Security \| The car.*\n'
+replace = ""
+reason = "picoclaw/car known-limit row (links the deleted page)"
+[[rewrite]]
+file = "docs-site/content/docs/hosts/pi.md"
+find = '\[picoclaw\]\(\.\./agents/picoclaw\.md\)'
+replace = 'picoclaw'
+reason = "de-link the picoclaw mention (page deleted); the Pi host page stays"
+[[rewrite]]
+file = "docs-site/content/docs/services/index.md"
+find = '\| picoclaw \|.*\n'
+replace = ""
+reason = "picoclaw service row (page deleted with the robotics scope)"
 
 # --- the contract ---
 [verify]
