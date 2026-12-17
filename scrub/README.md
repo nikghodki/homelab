@@ -4,8 +4,11 @@ Turns the live repo into the sanitized tree for the public release: copies the
 **tracked** files (so untracked local junk can never leak), applies the
 placeholder substitutions in `mapping.toml`, deletes out-of-scope and
 fleet-private files, strips the lines and whole workflow blocks whose removal
-keeps CI and the docs site building, copies the public-only **overlay** (below)
-on top, and then **verifies** the result:
+keeps CI and the docs site building, applies the file-scoped prose **rewrites**
+(the dedicated robotics docs surface; strict — a rule that stops matching fails
+the run, so docs changing upstream can't leave a stale rule behind silently),
+copies the public-only **overlay** (below) on top, and then **verifies** the
+result:
 
 - `verify.forbidden` / `verify.forbidden_paths` — personal data that must not
   appear. Any hit fails the run (exit 1). This is the privacy contract.
@@ -71,37 +74,69 @@ like everything else. One deliberate exception: the companion link
 `github.com/nikghodki/dgxmodelmanager` stays real — the negative lookahead in
 the `nikghodki` forbidden rule allows exactly that path and nothing else.
 
-## Known limitations (v1 — work these down per release)
+## Known limitations and warn-list triage
 
-The warn list is the tracker. The big known items:
+The warn list is the tracker. After the docs-reconciliation pass
+(2026-12-16):
 
-1. **CI**: the five robot-test steps in `pr-checks.yml` are removed by a
-   `strip_block` rule (it fails loudly if the workflow is restructured so the
-   end pattern can't match, so a rework can't silently eat the file). Still
-   owner-flavored: `check-kubernetes.sh`/`edge-zone`/overlay checks carry
-   fixtures that need genericizing for the public repo.
-2. **Docs prose**: robotics/kips/Isaac mentions inside `docs/`,
-   `docs-site/content/docs/{agents,hosts,overview,security}` and the runbooks
-   are inline sentences — stripping lines would mangle them. They need the
-   docs-reconciliation pass. mkdocs nav/links to deleted pages are stripped
-   where they are standalone lines; a few inline links remain and will fail
-   `mkdocs --strict` until the prose pass.
-3. **Inventory**: `hosts/inventory.yml` is still fleet-shaped (five named
-   hosts). `examples/inventory.yml` (overlay) is the copy-and-adapt starting
-   point; the live one stays as it is.
-4. `.gitleaksignore` carries commit hashes from this repo's history; the
-   snapshot has no history, and the one false positive it documents
-   (`defenseclaw-jetson-judge` in ops-agent replay fixtures) should be
-   re-checked or renamed there.
-5. Owner-branded checks (`open-webui` "Ask Me" overlay, `edge-zone` against
-   the real zone files) need genericizing for the public repo.
+**Fixed**
+
+- The five robot-test steps in `pr-checks.yml` (strip_block — fails loudly on
+  restructure, so a rework can't silently eat the file); robotics/kips/picoclaw
+  nav entries and service rows (strips); the dedicated robotics docs surface:
+  `agents/picoclaw.md` (deleted), the e-stop section in `overview/flows.md`,
+  the sim-experiment paragraph in `services/mlflow.md`, the sim bullet in
+  `hosts/dgx-2.md`, the safety-governor cell in `security/index.md`, and the
+  four links into the deleted picoclaw page (rewrites). **The snapshot's docs
+  site builds `mkdocs --strict` clean** — zero warnings, verified 2026-12-16.
+
+**Expected dangling by design** — do not "fix" these by rewriting; they are
+what a new user replaces with their own:
+
+- `*.enc.yaml` / `*.crt` references (≈480 hits): manifests, scripts and docs
+  point at the secret files and certificates the fork creates per QUICKSTART
+  and `examples/secrets/README.md`. The files are deleted; the references are
+  the contract of what to create.
+- Owner-branded CI fixtures (`check-kubernetes.sh`, `edge-zone`, open-webui
+  overlay): substitutions keep them internally consistent (fixture registry,
+  Kyverno allow-list and signature identity all move together; edge-zone
+  compares the substituted zone files against each other). Proof = the fresh
+  repo's first CI run at publication.
+
+**Worklist** — harmless to the build; clean up when touching the area:
+
+- `isaac` (≈189): Isaac Sim service entries in the edge config (Caddyfile,
+  CoreDNS zones, names.txt, gatus) and trivyignore CVE text. Functionally
+  consistent; removal is multi-file surgery — decide at publication whether
+  the public fleet keeps an Isaac entry at all.
+- `robots/` (≈70): CI comments, the robotics section of `docs/architecture.md`,
+  inventory group comments, NATS robot subjects. Honest fleet architecture
+  documentation; the QUICKSTART's "what still needs adapting" covers it.
+- Deleted-runbook / deleted-decision references (≈99): mostly
+  `docs/project-plan.md` (the dated status board — it needs a refresh pass
+  regardless; it froze at 2026-11-16) and prose in `docs/`.
+- `hosts/inventory.yml` is still fleet-shaped; `examples/inventory.yml`
+  (overlay) is the copy-and-adapt starting point.
+- `.gitleaksignore` carries commit hashes from this repo's history (stale in
+  the snapshot, harmless to PR checks). The false positive it documents
+  (`defenseclaw-jetson-judge` in the ops-agent replay fixture) may trip the
+  snapshot's nightly full-history gitleaks; resolve at publication by renaming
+  the alias in the new repo (coordinate with the test expectations) or with a
+  fingerprint-based ignore.
 
 ## Release procedure
 
 1. `python3 scrub/scrub.py --out <fresh dir> --force` — must end with
    `verify: clean`.
-2. Review the warnings list; fix the mapping (add a rule) rather than
-   hand-editing the output. Never hand-edit: the next release would lose it.
-3. In the public repo: replace the tree, one initial commit (no history —
+2. Prove the docs build from the output (the strict build is the link/nav
+   oracle):
+   ```bash
+   pip install -r <fresh dir>/docs-site/requirements-docs.txt
+   cd <fresh dir> && mkdocs build --strict -f docs-site/mkdocs.yml -d /tmp/site
+   ```
+3. Review the warnings list against the triage above; fix the mapping (add a
+   rule) rather than hand-editing the output. Never hand-edit: the next
+   release would lose it.
+4. In the public repo: replace the tree, one initial commit (no history —
    this repo's history carries the pre-scrub values), push.
-4. Re-run at every release; the mapping is the only thing that evolves.
+5. Re-run at every release; the mapping is the only thing that evolves.

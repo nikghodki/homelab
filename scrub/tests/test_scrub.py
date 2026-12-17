@@ -133,6 +133,21 @@ def test_verify_scans_overlay_too(repo, tmp_path):
     assert any("nghodki" in f for f in fails)
 
 
+def test_rewrite_applies_after_substitutions(repo, tmp_path):
+    mapping = {**MAPPING, "rewrite": [
+        {"file": "README.md", "find": "front door", "replace": "entry", "reason": "wording"}]}
+    out, report = run(repo, tmp_path, mapping=mapping)
+    assert "entry at model.lab.example" in (out / "README.md").read_text()
+    assert report["rewrite_counts"]["wording"] == 1
+
+
+def test_rewrite_without_a_match_fails_the_run(repo, tmp_path):
+    mapping = {**MAPPING, "rewrite": [
+        {"file": "README.md", "find": "a phrase that is not there", "replace": "", "reason": "stale"}]}
+    with pytest.raises(scrub.ScrubError):
+        scrub.scrub_tree(repo, tmp_path / "out2", mapping)
+
+
 def test_glob_matching():
     assert scrub.glob_to_regex("robots/**").match("robots/a/b.py")
     assert scrub.glob_to_regex("**/*.crt").match("a/b.crt")
