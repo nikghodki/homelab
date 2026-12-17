@@ -1,0 +1,260 @@
+# Placeholder mapping for the public snapshot (used by scrub.py).
+#
+# Conventions:
+#   operator persona   alex / alex@example.com
+#   family / guest     family1 / guest1 (@example.com)
+#   domain             lab.example (subdomains keep their label: model.lab.example)
+#   LAN                192.168.1.0/24, last octet preserved
+#   tailnet CGNAT      100.64.0.x, enumerated per host
+#   kept as-is         100.64.0.0/10 base and 100.100.100.100 (Tailscale constants),
+#                      10.42/10.43 (k3s defaults), 10.100.136.0/24 (agent/DefenseClaw
+#                      segment - RFC1918, carries no identity), .ts.net structure
+#
+# Substitute rules apply IN ORDER: specific before general. The escaped-domain
+# forms must precede the plain one (code matches /\.nghodki\.ai and awk matches
+# nghodki\.ai); the bare "nghodki" rule last (nghodki_routes, nghodki.server,
+# the CA's display name).
+# The verify section is the contract: forbidden patterns/paths fail the run,
+# warn patterns report references left dangling by deletions.
+
+# --- identities (longest / most specific first) ---
+[[substitute]]
+find = "92228606+nikghodki@users.noreply.github.com"
+replace = "12345678+alex@users.noreply.github.com"
+[[substitute]]
+find = "nikghodki@gmail.com"
+replace = "alex@example.com"
+[[substitute]]
+find = "vilasghodki@gmail.com"
+replace = "family1@example.com"
+[[substitute]]
+find = "ameyaraul@gmail.com"
+replace = "guest1@example.com"
+[[substitute]]
+find = "vilasghodki"
+replace = "family1"
+[[substitute]]
+find = "ameyaraul"
+replace = "guest1"
+[[substitute]]
+find = "nikghodki"
+replace = "alex"
+[[substitute]]
+find = "Nikhil"
+replace = "Alex"
+[[substitute]]
+find = "nikhil"
+replace = "alex"
+[[substitute]]
+find = "nikjetson"
+replace = "alex-jetson"
+
+# --- domain (escaped forms in code/awk/regex first, bare token last) ---
+[[substitute]]
+find = '\.nghodki\.ai'
+replace = '\.lab\.example'
+[[substitute]]
+find = 'nghodki\.ai'
+replace = 'lab\.example'
+[[substitute]]
+find = "nghodki.ai"
+replace = "lab.example"
+[[substitute]]
+find = "nghodki"
+replace = "alex"
+
+# --- tailnet name (MagicDNS keeps its <host>.<tailnet>.ts.net shape) ---
+[[substitute]]
+find = "tail1cb707"
+replace = "tailnet-example"
+
+# --- Tailscale CGNAT addresses, per host ---
+[[substitute]]  # dgx-1
+find = "100.65.137.82"
+replace = "100.64.0.1"
+[[substitute]]  # dgx-2
+find = "100.124.175.23"
+replace = "100.64.0.2"
+[[substitute]]  # jetson
+find = "100.78.145.123"
+replace = "100.64.0.3"
+[[substitute]]  # omarchy laptop
+find = "100.117.118.69"
+replace = "100.64.0.4"
+[[substitute]]
+find = "100.64.25.22"
+replace = "100.64.0.5"
+[[substitute]]
+find = "100.90.1.2"
+replace = "100.64.0.6"
+
+# --- LAN: literal prefix swap keeps the last octet, so hosts stay distinct;
+# also catches the wildcard form 192.168.86.x used in docs ---
+[[substitute]]
+find = "192.168.86."
+replace = "192.168.1."
+
+# --- never copied ---
+[[exclude]]
+glob = "scrub/**"
+reason = "the mapping contains the very patterns it scrubs"
+
+# --- scope: core AI lab only (no robotics, no kips) ---
+[[delete]]
+glob = "robots/**"
+reason = "scope: robotics excluded"
+[[delete]]
+glob = "docs-site/content/docs/robotics/**"
+reason = "scope: robotics docs excluded"
+[[delete]]
+glob = "runbooks/robot-*.md"
+reason = "scope: robotics runbooks excluded"
+[[delete]]
+glob = "runbooks/sim*.md"
+reason = "scope: simulation runbooks excluded"
+[[delete]]
+glob = "hosts/playbooks/isaacsim.yml"
+reason = "scope: Isaac Sim (robot simulation) host playbook excluded"
+[[delete]]
+glob = "hosts/stacks/kips/**"
+reason = "scope: kips mascot excluded"
+[[delete]]
+glob = "runbooks/kips.md"
+reason = "scope: kips mascot excluded"
+[[delete]]
+glob = "hosts/playbooks/kips.yml"
+reason = "scope: kips mascot excluded"
+[[delete]]
+glob = "docs-site/content/docs/services/kips.md"
+reason = "scope: kips mascot excluded"
+
+# --- secrets and certificates: encrypted/issued for THIS fleet, a fork cannot
+# use them; the quickstart (planned) replaces them with generate-your-own flows ---
+[[delete]]
+glob = "secrets/*.enc.yaml"
+reason = "encrypted to the owner's age key; examples replace these (planned)"
+[[delete]]
+glob = "cluster/**/*.enc.yaml"
+reason = "KSOPS files encrypted to the owner's age key"
+[[delete]]
+glob = "**/*.crt"
+reason = "certificates carry real hostnames in their SANs; a pki-bootstrap script replaces these (planned)"
+
+# --- personal history: this account's and this fleet's diary entries ---
+[[delete]]
+glob = "decisions/0001-github-free-plan.md"
+reason = "personal history: this GitHub account's plan"
+[[delete]]
+glob = "decisions/0004-openbot-licensing.md"
+reason = "robotics licensing, still proposed; out of scope"
+[[delete]]
+glob = "decisions/0009-no-services-box.md"
+reason = "fleet-specific history"
+[[delete]]
+glob = "decisions/0010-retire-coolify.md"
+reason = "personal history diary"
+
+# --- line strips for build integrity (mkdocs --strict fails on nav entries
+# and internal links to deleted pages). Strips match the POST-substitution
+# text, one line per match. ---
+[[strip]]
+file = "docs-site/mkdocs.yml"
+pattern = "(?i)robotics|kips"
+reason = "robotics/kips nav entries"
+[[strip]]
+file = "docs-site/content/docs/services/index.md"
+pattern = "(?i)kips|isaac|zenoh|safety governor"
+reason = "robotics/kips service rows"
+[[strip]]
+file = "runbooks/README.md"
+pattern = '\[(kips|robot-ros|robot-safety|sim-queue|sim2real|simulation)\.md\]'
+reason = "deleted runbook list items"
+[[strip]]
+file = ".github/pull_request_template.md"
+pattern = "robots/"
+reason = "robots/ checklist item"
+[[strip]]
+file = "README.md"
+pattern = '\| `robots/`'
+reason = "robots/ layout-table row"
+
+# --- the contract ---
+[verify]
+
+[[verify.forbidden]]
+pattern = "nghodki"
+reason = "owner domain / handle"
+[[verify.forbidden]]
+pattern = "nikghodki"
+reason = "owner GitHub handle (not a substring of the nghodki rule)"
+[[verify.forbidden]]
+pattern = "(?i)nikhil"
+reason = "first name in device names and profiles"
+[[verify.forbidden]]
+pattern = "nikjetson"
+reason = "ssh user on the Jetson"
+[[verify.forbidden]]
+pattern = "(?i)vilas"
+reason = "family member identity"
+[[verify.forbidden]]
+pattern = "(?i)ameya"
+reason = "guest identity"
+[[verify.forbidden]]
+pattern = "@gmail\\.com"
+reason = "personal email"
+[[verify.forbidden]]
+pattern = "92228606"
+reason = "owner GitHub numeric id"
+[[verify.forbidden]]
+pattern = "192\\.168\\.86\\."
+reason = "real LAN range"
+[[verify.forbidden]]
+pattern = "100\\.65\\.137\\.82|100\\.124\\.175\\.23|100\\.78\\.145\\.123|100\\.117\\.118\\.69|100\\.64\\.25\\.22|100\\.90\\.1\\.2"
+reason = "real tailnet CGNAT addresses"
+[[verify.forbidden]]
+pattern = "tail1cb707"
+reason = "real tailnet name"
+
+[[verify.forbidden_paths]]
+glob = "secrets/*.enc.yaml"
+reason = "owner-encrypted secrets"
+[[verify.forbidden_paths]]
+glob = "cluster/**/*.enc.yaml"
+reason = "owner-encrypted secrets"
+[[verify.forbidden_paths]]
+glob = "**/*.crt"
+reason = "certificates with real SANs"
+[[verify.forbidden_paths]]
+glob = "robots/**"
+reason = "out of scope"
+[[verify.forbidden_paths]]
+glob = "docs-site/content/docs/robotics/**"
+reason = "out of scope"
+[[verify.forbidden_paths]]
+glob = "hosts/stacks/kips/**"
+reason = "out of scope"
+[[verify.forbidden_paths]]
+glob = "runbooks/kips.md"
+reason = "out of scope"
+
+[[verify.warn]]
+pattern = "robots/"
+reason = "references to the deleted robots/ tree (CI steps, inventory, docs prose)"
+[[verify.warn]]
+pattern = "(?i)\\bkips\\b"
+reason = "kips mentions outside the deleted files"
+[[verify.warn]]
+pattern = "(?i)isaac"
+reason = "Isaac Sim references (playbook deleted; inventory, Caddyfile, CoreDNS zones keep the name)"
+[[verify.warn]]
+pattern = "\\.enc\\.yaml"
+reason = "references to the deleted encrypted-secret files"
+[[verify.warn]]
+pattern = "\\.crt\\b"
+reason = "references to the deleted certificates"
+[[verify.warn]]
+pattern = "robot-ros\\.md|robot-safety\\.md|sim-queue\\.md|sim2real\\.md|simulation\\.md|kips\\.md"
+reason = "links to deleted runbooks/pages"
+[[verify.warn]]
+pattern = "0001-github-free-plan|0004-openbot-licensing|0009-no-services-box|0010-retire-coolify"
+reason = "links to deleted decision records"
