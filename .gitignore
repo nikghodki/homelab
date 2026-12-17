@@ -12,7 +12,11 @@ secrets/**/*.dec.*
 .venv/
 __pycache__/
 *.pyc
-.DS_Store
+.pytest_cache/
+.gstack/
 *.swp
+*.bak
+*.backup.*
+.DS_Store
 # docs-site build output (mkdocs build without -d)
 docs-site/site/
