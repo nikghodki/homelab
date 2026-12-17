@@ -178,6 +178,16 @@ file = "README.md"
 pattern = '\| `robots/`'
 reason = "robots/ layout-table row"
 
+# --- block strips: the five robot-test steps in pr-checks point at the deleted
+# robots/ tree. Each step is a uniform "- name:" block; a block ends at the next
+# step or at a dedent to the next job ("  scans:"). The strip fails loudly if the
+# end pattern never matches, so a workflow restructure can't silently eat a file.
+[[strip_block]]
+file = ".github/workflows/pr-checks.yml"
+start = '^\s*- name: (Robot|Policy shadow|Sim job)'
+end = '^\s*- name: |^\s{0,4}\S'
+reason = "robot test steps (robots/ tree is out of scope)"
+
 # --- the contract ---
 [verify]
 
@@ -185,8 +195,11 @@ reason = "robots/ layout-table row"
 pattern = "nghodki"
 reason = "owner domain / handle"
 [[verify.forbidden]]
-pattern = "nikghodki"
-reason = "owner GitHub handle (not a substring of the nghodki rule)"
+# Exception: the companion DGXMM repo link stays real in the overlay docs
+# (github.com/nikghodki/dgxmodelmanager is public and intentionally linked;
+# the negative lookahead allows exactly that path and nothing else).
+pattern = "nikghodki(?!/dgxmodelmanager)"
+reason = "owner GitHub handle (not a substring of the nghodki rule; DGXMM link excepted)"
 [[verify.forbidden]]
 pattern = "(?i)nikhil"
 reason = "first name in device names and profiles"

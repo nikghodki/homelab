@@ -48,10 +48,89 @@ def repo(tmp_path):
     return r
 
 
-def run(repo, tmp_path, mapping=MAPPING, name="out"):
+def run(repo, tmp_path, mapping=MAPPING, name="out", overlay=None):
     out = tmp_path / name
-    report = scrub.scrub_tree(repo, out, mapping)
+    report = scrub.scrub_tree(repo, out, mapping, overlay=overlay)
     return out, report
+
+
+def mini_repo(tmp_path, files, name="repo2"):
+    r = tmp_path / name
+    for rel, content in files.items():
+        p = r / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content)
+    subprocess.run(["git", "init", "-q", str(r)], check=True)
+    subprocess.run(["git", "-C", str(r), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t",
+                    "commit", "-qm", "init"], check=True)
+    return r
+
+
+WORKFLOW = """\
+jobs:
+  checks:
+    steps:
+      - name: Pocket ID sync
+        run: pytest
+      - name: Robot safety governor
+        working-directory: robots/x
+        run: pytest
+      - name: Sim job queue
+        run: |
+          pip install x
+          pytest
+  scans:
+    steps:
+      - name: Semgrep
+        run: semgrep
+"""
+
+
+def test_strip_block_removes_whole_steps(tmp_path):
+    r = mini_repo(tmp_path, {".github/workflows/pr-checks.yml": WORKFLOW})
+    mapping = {**MAPPING, "strip_block": [{
+        "file": ".github/workflows/pr-checks.yml",
+        "start": r"^\s*- name: (Robot|Sim job)",
+        "end": r"^\s*- name: |^\s{0,4}\S",
+        "reason": "robot steps"}]}
+    out, report = run(r, tmp_path, mapping=mapping)
+    text = (out / ".github" / "workflows" / "pr-checks.yml").read_text()
+    assert "Robot" not in text and "robots/x" not in text and "Sim job" not in text
+    assert "Pocket ID sync" in text and "Semgrep" in text and "  scans:" in text
+    assert report["strip_counts"]["robot steps"] == 7
+
+
+def test_strip_block_refuses_to_run_past_end(tmp_path):
+    r = mini_repo(tmp_path, {".github/workflows/wf.yml":
+                             "jobs:\n  a:\n    steps:\n      - name: Robot one\n        run: pytest\n"})
+    mapping = {**MAPPING, "strip_block": [{
+        "file": ".github/workflows/wf.yml",
+        "start": r"^\s*- name: Robot",
+        "end": r"^\s*- name: |^jobs:",
+        "reason": "robot steps"}]}
+    with pytest.raises(scrub.ScrubError):
+        scrub.scrub_tree(r, tmp_path / "out2", mapping)
+
+
+def test_overlay_is_copied_and_wins(repo, tmp_path):
+    overlay = tmp_path / "ov"
+    overlay.mkdir()
+    (overlay / "README.md").write_text("public readme\n")
+    (overlay / "QUICKSTART.md").write_text("quick start\n")
+    out, report = run(repo, tmp_path, overlay=overlay)
+    assert (out / "README.md").read_text() == "public readme\n"  # overwrites the tracked one
+    assert (out / "QUICKSTART.md").read_text() == "quick start\n"
+    assert report["overlay"] == 2
+
+
+def test_verify_scans_overlay_too(repo, tmp_path):
+    overlay = tmp_path / "ov"
+    overlay.mkdir()
+    (overlay / "README.md").write_text("front door at model.nghodki.ai\n")
+    out, _ = run(repo, tmp_path, overlay=overlay)
+    fails, _ = scrub.verify_tree(out, MAPPING)
+    assert any("nghodki" in f for f in fails)
 
 
 def test_glob_matching():

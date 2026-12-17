@@ -3,8 +3,11 @@
 
 The live repo is real infrastructure: real hosts, IPs, domains and
 SOPS-encrypted secrets. This script copies the repo's *tracked* files into a
-fresh output directory while applying the placeholder substitutions, deletions
-and line strips defined in mapping.toml, then verifies the result:
+fresh output directory while applying the placeholder substitutions, deletions,
+line strips and block strips defined in mapping.toml, then copies the
+public-only overlay (scrub/overlay/: QUICKSTART, examples/, the community
+README - files that exist only in the public repo) on top, and verifies the
+result:
 
   forbidden      - personal data that must not appear (fails the run, exit 1)
   forbidden_paths- files that must not exist in the output (fails the run)
@@ -13,6 +16,8 @@ and line strips defined in mapping.toml, then verifies the result:
 Only tracked files are copied, so untracked local junk (.gstack/, caches,
 backup files) can never leak. Binary files are copied verbatim. Substitution
 rules apply in mapping order: write specific rules before general ones.
+Overlay files are written as-is (already placeholder-clean) and win over
+tracked-file copies; the verify pass scans them like everything else.
 
 Usage:
   scrub.py --out DIR [--repo PATH] [--mapping PATH] [--force] [--quiet]
@@ -70,16 +75,22 @@ def tracked_files(repo: Path) -> list[str]:
     return sorted(p.decode() for p in proc.stdout.split(b"\0") if p)
 
 
+class ScrubError(RuntimeError):
+    """A mapping rule could not be applied safely; the run aborts."""
+
+
 # --------------------------------------------------------------------------
 # scrubbing
 # --------------------------------------------------------------------------
 
-def scrub_tree(repo: Path, out: Path, mapping: dict) -> dict:
+def scrub_tree(repo: Path, out: Path, mapping: dict, overlay: Path | None = None) -> dict:
     excludes = [glob_to_regex(e["glob"]) for e in mapping.get("exclude", [])]
     deletes = [(glob_to_regex(d["glob"]), d.get("reason", ""))
                for d in mapping.get("delete", [])]
     strips = [(glob_to_regex(s["file"]), re.compile(s["pattern"]), s.get("reason", ""))
               for s in mapping.get("strip", [])]
+    block_strips = [(glob_to_regex(b["file"]), re.compile(b["start"]), re.compile(b["end"]),
+                     b.get("reason", "")) for b in mapping.get("strip_block", [])]
     subs = []
     for r in mapping.get("substitute", []):
         if r.get("type") == "regex":
@@ -88,7 +99,8 @@ def scrub_tree(repo: Path, out: Path, mapping: dict) -> dict:
             subs.append((re.compile(re.escape(r["find"])), r["replace"], r["find"]))
 
     report = {"copied": 0, "changed": 0, "binary": 0, "missing": 0,
-              "excluded": 0, "deleted": {}, "sub_counts": {}, "strip_counts": {}}
+              "excluded": 0, "deleted": {}, "sub_counts": {}, "strip_counts": {},
+              "overlay": 0}
 
     for rel in tracked_files(repo):
         src = repo / rel
@@ -131,10 +143,45 @@ def scrub_tree(repo: Path, out: Path, mapping: dict) -> dict:
                     report["strip_counts"][strip_reason] = report["strip_counts"].get(strip_reason, 0) + n
                     text = "".join(kept)
                     changed = True
+        for file_pat, start_pat, end_pat, block_reason in block_strips:
+            if not file_pat.match(rel):
+                continue
+            kept, in_block, n = [], False, 0
+            for ln in text.splitlines(keepends=True):
+                if in_block:
+                    if end_pat.search(ln):
+                        in_block = False  # the end line is kept and re-processed below
+                    else:
+                        n += 1
+                        continue
+                if start_pat.search(ln):
+                    in_block = True
+                    n += 1
+                    continue
+                kept.append(ln)
+            if in_block:
+                raise ScrubError(f"strip_block {block_reason!r} in {rel}: the end pattern never "
+                                 "matched before EOF - refusing to truncate the file")
+            if n:
+                report["strip_counts"][block_reason] = report["strip_counts"].get(block_reason, 0) + n
+                text = "".join(kept)
+                changed = True
         dst.write_text(text, encoding="utf-8")
         report["copied"] += 1
         if changed:
             report["changed"] += 1
+
+    if overlay is not None and overlay.is_dir():
+        for src in sorted(overlay.rglob("*")):
+            if not src.is_file():
+                continue
+            rel = src.relative_to(overlay).as_posix()
+            dst = out / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(src.read_bytes())
+            if src.stat().st_mode & 0o111:  # keep scripts executable in the snapshot
+                dst.chmod(0o755)
+            report["overlay"] += 1
     return report
 
 
@@ -206,7 +253,11 @@ def main(argv: list[str] | None = None) -> int:
     out.mkdir(parents=True, exist_ok=True)
 
     mapping = load_mapping(args.mapping)
-    report = scrub_tree(repo, out, mapping)
+    try:
+        report = scrub_tree(repo, out, mapping, overlay=here / "overlay")
+    except ScrubError as e:
+        print(f"scrub: {e}", file=sys.stderr)
+        return 2
     fails, warns = verify_tree(out, mapping)
 
     def log(*a) -> None:
@@ -214,7 +265,8 @@ def main(argv: list[str] | None = None) -> int:
             print(*a)
 
     log(f"scrub: {report['copied']} files copied ({report['changed']} changed, "
-        f"{report['binary']} binary verbatim), {sum(report['deleted'].values())} deleted, "
+        f"{report['binary']} binary verbatim), {report['overlay']} overlay, "
+        f"{sum(report['deleted'].values())} deleted, "
         f"{report['excluded']} excluded, {report['missing']} missing")
     for reason, n in sorted(report["deleted"].items(), key=lambda kv: -kv[1]):
         log(f"  deleted {n:4d}  {reason}")
