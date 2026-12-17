@@ -1,0 +1,118 @@
+import importlib.util
+import subprocess
+import tomllib
+from pathlib import Path
+
+import pytest
+
+SPEC = importlib.util.spec_from_file_location("scrub", Path(__file__).parents[1] / "scrub.py")
+scrub = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(scrub)
+
+MAPPING = {
+    "substitute": [
+        {"find": "nghodki.ai", "replace": "lab.example"},
+        {"find": r"192\.168\.86\.(\d+)", "replace": r"192.168.1.\1", "type": "regex"},
+    ],
+    "exclude": [{"glob": "draft/**", "reason": "test"}],
+    "delete": [
+        {"glob": "secrets/*.enc.yaml", "reason": "owner key"},
+        {"glob": "robots/**", "reason": "out of scope"},
+    ],
+    "strip": [{"file": "docs/mkdocs.yml", "pattern": "kips", "reason": "kips nav"}],
+    "verify": {
+        "forbidden": [{"pattern": "nghodki", "reason": "owner domain"}],
+        "forbidden_paths": [{"glob": "secrets/*.enc.yaml", "reason": "owner key"}],
+        "warn": [{"pattern": "robots/", "reason": "dangling"}],
+    },
+}
+
+
+@pytest.fixture()
+def repo(tmp_path):
+    r = tmp_path / "repo"
+    (r / "secrets").mkdir(parents=True)
+    (r / "robots").mkdir()
+    (r / "draft").mkdir()
+    (r / "docs").mkdir()
+    (r / "README.md").write_text("front door at model.nghodki.ai, host 192.168.86.36\n")
+    (r / "secrets" / "fleet.enc.yaml").write_text("api_key: ENC[AES256_GCM]")
+    (r / "robots" / "governor.py").write_text("x = 1\n")
+    (r / "draft" / "note.md").write_text("private draft\n")
+    (r / "docs" / "mkdocs.yml").write_text("nav:\n  - services/kips.md\n  - services/other.md\n")
+    (r / "img.png").write_bytes(bytes([0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF]))
+    subprocess.run(["git", "init", "-q", str(r)], check=True)
+    subprocess.run(["git", "-C", str(r), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t",
+                    "commit", "-qm", "init"], check=True)
+    return r
+
+
+def run(repo, tmp_path, mapping=MAPPING, name="out"):
+    out = tmp_path / name
+    report = scrub.scrub_tree(repo, out, mapping)
+    return out, report
+
+
+def test_glob_matching():
+    assert scrub.glob_to_regex("robots/**").match("robots/a/b.py")
+    assert scrub.glob_to_regex("**/*.crt").match("a/b.crt")
+    assert scrub.glob_to_regex("**/*.crt").match("x.crt")
+    assert not scrub.glob_to_regex("secrets/*.enc.yaml").match("secrets/sub/x.enc.yaml")
+    assert scrub.glob_to_regex("cluster/**/*.enc.yaml").match("cluster/a/b.enc.yaml")
+
+
+def test_substitutions_apply(repo, tmp_path):
+    out, report = run(repo, tmp_path)
+    text = (out / "README.md").read_text()
+    assert "model.lab.example" in text
+    assert "192.168.1.36" in text
+    assert report["sub_counts"]["nghodki.ai"] == 1
+
+
+def test_deletes_and_excludes(repo, tmp_path):
+    out, report = run(repo, tmp_path)
+    assert not (out / "secrets" / "fleet.enc.yaml").exists()
+    assert not (out / "robots").exists()
+    assert not (out / "draft").exists()
+    assert report["deleted"]["owner key"] == 1
+    assert report["excluded"] == 1
+
+
+def test_strips_remove_matching_lines(repo, tmp_path):
+    out, _ = run(repo, tmp_path)
+    text = (out / "docs" / "mkdocs.yml").read_text()
+    assert "kips" not in text
+    assert "other.md" in text
+
+
+def test_binary_copied_verbatim(repo, tmp_path):
+    out, report = run(repo, tmp_path)
+    assert (out / "img.png").read_bytes() == bytes([0x89, 0x50, 0x4E, 0x47, 0x00, 0xFF])
+    assert report["binary"] == 1
+
+
+def test_verify_fails_on_forbidden_data(repo, tmp_path):
+    no_subs = {**MAPPING, "substitute": []}
+    out, _ = run(repo, tmp_path, mapping=no_subs)
+    fails, _ = scrub.verify_tree(out, MAPPING)
+    assert any("nghodki" in f for f in fails)
+    assert any("secrets/*.enc.yaml" in f for f in fails) or not (out / "secrets").exists()
+
+
+def test_verify_clean_on_scrubbed_tree(repo, tmp_path):
+    out, _ = run(repo, tmp_path)
+    fails, warns = scrub.verify_tree(out, MAPPING)
+    assert fails == []
+    assert warns == []  # nothing in the fixture references the deleted paths
+
+
+def test_real_mapping_parses_and_orders_rules():
+    mapping = scrub.load_mapping(Path(__file__).parents[1] / "mapping.toml")
+    finds = [r["find"] for r in mapping["substitute"]]
+    # escaped domain forms must be substituted before the plain ones
+    assert finds.index(r"\.nghodki\.ai") < finds.index(r"nghodki\.ai") < finds.index("nghodki.ai") < finds.index("nghodki")
+    assert finds.index("nikghodki") < finds.index("nikhil")
+    for section in ("exclude", "delete", "strip"):
+        assert mapping[section], f"mapping.toml has no {section} rules"
+    assert mapping["verify"]["forbidden"] and mapping["verify"]["warn"]
