@@ -2,8 +2,10 @@
 
 The operator docs in `docs-site/` are built with MkDocs Material and served **only** from the Dell (Omarchy), behind
 the front door's sign-in (`edge-auth`, Pocket ID group `admins`; [sign-in.md](sign-in.md)). They stay readable when both Sparks are down, as long as the front door
-and Pocket ID are up (see [Limits](#limits)). Never GitHub Pages: the repo is private and nothing is published to the
-internet.
+and Pocket ID are up (see [Limits](#limits)). A public mirror is published to GitHub Pages
+(**https://nikghodki.github.io/homelab/**) by `.github/workflows/pages.yml`: it builds from `main` when
+`docs-site/` changes and rewrites `site_url` and the copyright line at build time, so the repo files keep
+describing the private deployment. The private site stays canonical.
 
 | | Where |
 |---|---|

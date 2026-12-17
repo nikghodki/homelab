@@ -3,12 +3,14 @@ title: Docs site (docs.nghodki.ai)
 description: These pages, built from main every 15 minutes on the Dell and signed in at the front door (edge-auth, Pocket ID).
 ---
 
-The site you are reading. Private: only the home front door serves it, behind Pocket ID (group `admins`), on the LAN
-and Tailscale. Never GitHub Pages. Full procedure: `runbooks/docs-site.md`.
+The site you are reading. The canonical site is private: the home front door serves it, behind Pocket ID (group
+`admins`), on the LAN and Tailscale. A public mirror is built from `main` by `.github/workflows/pages.yml`
+(GitHub Pages). Full procedure: `runbooks/docs-site.md`.
 
 | | |
 |---|---|
 | URL | `https://docs.nghodki.ai` (http → https) |
+| Mirror | `https://nikghodki.github.io/homelab/` (GitHub Pages, `.github/workflows/pages.yml`; `site_url` and the copyright line are rewritten at build time, so the repo keeps the private URL) |
 | Source | `docs-site/` (MkDocs Material: `mkdocs.yml`, `content/docs/`, `hooks/mermaid.py`, `requirements-docs.txt`) |
 | CI | `pr-checks.yml` job `checks`: `mkdocs build --strict` fails a PR on a broken link, anchor or nav entry |
 | Build | role `docs_site` on the Dell (`playbooks/ops.yml`): `docs-build.timer` every 15 min and at boot; only when `main` moved and `docs-site/` changed; pinned Python image by digest, hash-locked requirements |
