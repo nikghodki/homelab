@@ -1,14 +1,23 @@
-// Tailscale policy for the homelab tailnet (plan P1.4, architecture §4.2).
+// Anonymized EXAMPLE of the homelab tailnet policy (plan P1.4, architecture §4.2).
+// The REAL policy lives in secrets/tailscale-policy.enc.hujson (SOPS, whole-file encrypted for the
+// fleet age key) because it names real accounts; this example keeps the structure, tags, grants and
+// tests with placeholder identities (you/family/guest @example.com). Device names and addresses
+// match the fleet, which this repo documents openly.
 // Governs Tailscale traffic only; LAN traffic between the devices is not affected.
-// Apply: Tailscale admin console -> Access controls -> paste this file -> the "tests" below must pass.
-// First add only tagOwners to the live policy, then tag (Machines -> Edit ACL tags), then apply this file:
+//
+// Apply or change the REAL policy (needs the age key, e.g. on dgx-1):
+//   sops -d secrets/tailscale-policy.enc.hujson > /tmp/policy.hujson   // review and edit
+//   paste into Tailscale admin console -> Access controls; the "tests" below must pass
+//   sops -e /tmp/policy.hujson > secrets/tailscale-policy.enc.hujson   // re-encrypt and PR the blob
+//
+// First add only tagOwners to the live policy, then tag (Machines -> Edit ACL tags), then apply:
 //   spark-83dc (dgx-1): tag:gpu, tag:control     nikghodki-dgx-2: tag:gpu, tag:control
 //   nikhil-jetson: tag:control, tag:home, tag:agent   nikghodki-omarchy: tag:agent   nikghodki-raspberry: tag:robot
 {
   "groups": {
-    "group:admins": ["nikghodki@gmail.com"],
-    "group:family": ["vilasghodki@gmail.com"],
-    "group:guests": ["ameyaraul@gmail.com"],
+    "group:admins": ["you@example.com"],
+    "group:family": ["family@example.com"],
+    "group:guests": ["guest@example.com"],
   },
 
   "tagOwners": {
@@ -58,11 +67,11 @@
   ],
 
   "tests": [
-    {"src": "nikghodki@gmail.com",   "accept": ["dgx-2:22", "dgx-1:4000"]},
-    {"src": "vilasghodki@gmail.com", "accept": ["dgx-1:443", "dgx-1:80", "dgx-2:443", "dgx-2:53"], "deny": ["dgx-1:22", "dgx-2:22", "dgx-2:3000", "dgx-1:5432"]},
-    {"src": "ameyaraul@gmail.com",   "accept": ["dgx-1:443", "dgx-2:443"], "deny": ["dgx-1:22", "dgx-1:8883", "dgx-2:22", "dgx-2:6006"]},
-    {"src": "tag:robot",             "accept": ["dgx-1:8883", "dgx-1:8884", "dgx-2:4319"], "deny": ["dgx-1:4000", "dgx-1:22", "dgx-1:8971", "dgx-2:3000"]},
-    {"src": "tag:agent",             "accept": ["dgx-1:4000", "dgx-1:8883"], "deny": ["dgx-2:22"]},
-    {"src": "dgx-1",                 "accept": ["tag:agent:443", "tag:robot:22"], "deny": ["tag:robot:443"]},
+    {"src": "you@example.com",    "accept": ["dgx-2:22", "dgx-1:4000"]},
+    {"src": "family@example.com", "accept": ["dgx-1:443", "dgx-1:80", "dgx-2:443", "dgx-2:53"], "deny": ["dgx-1:22", "dgx-2:22", "dgx-2:3000", "dgx-1:5432"]},
+    {"src": "guest@example.com",  "accept": ["dgx-1:443", "dgx-2:443"], "deny": ["dgx-1:22", "dgx-1:8883", "dgx-2:22", "dgx-2:6006"]},
+    {"src": "tag:robot",          "accept": ["dgx-1:8883", "dgx-1:8884", "dgx-2:4319"], "deny": ["dgx-1:4000", "dgx-1:22", "dgx-1:8971", "dgx-2:3000"]},
+    {"src": "tag:agent",          "accept": ["dgx-1:4000", "dgx-1:8883"], "deny": ["dgx-2:22"]},
+    {"src": "dgx-1",              "accept": ["tag:agent:443", "tag:robot:22"], "deny": ["tag:robot:443"]},
   ],
 }

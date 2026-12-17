@@ -1,11 +1,12 @@
 ---
 title: "Tailscale"
-description: "The tailnet: device tags, every grant in policies/tailscale/policy.hujson, split DNS for nghodki.ai, and Tailscale HTTPS on the Dell."
+description: "The tailnet: device tags, the access policy (example in Git, the real one SOPS-encrypted), split DNS for nghodki.ai, and Tailscale HTTPS on the Dell."
 ---
 
 Tailscale gives remote access (phone, admin devices, family) and a second path between fleet hosts. The access policy
-is in Git: `policies/tailscale/policy.hujson`. It governs Tailscale traffic only; LAN traffic between the devices is
-not affected by it.
+is in Git as two files: `policies/tailscale/policy.hujson`, an anonymized example, and the real policy, whole-file
+SOPS-encrypted for the fleet age key at `secrets/tailscale-policy.enc.hujson` (the repo is public; real account
+names are not). It governs Tailscale traffic only; LAN traffic between the devices is not affected by it.
 
 ## Devices and tags
 
@@ -28,9 +29,9 @@ The policy names two hosts by IP: `dgx-1` = 100.65.137.82 and `dgx-2` = 100.124.
 
 | Group | Members |
 |---|---|
-| `group:admins` | `nikghodki@gmail.com` (the admin identity) |
-| `group:family` | one family account (see the file) |
-| `group:guests` | one guest account (see the file) |
+| `group:admins` | the admin identity (the real account is in the encrypted policy; the example uses `you@example.com`) |
+| `group:family` | one family account |
+| `group:guests` | one guest account |
 
 ## Grants, one by one
 
@@ -92,8 +93,11 @@ homelab web CA (D25), because `ts.net` names were rejected for the web front doo
 
 ## Change the policy
 
-1. Edit `policies/tailscale/policy.hujson` in a PR; add a test for the new rule.
-2. After merge, paste the file into the Tailscale admin console (Access controls). The tests must pass.
+1. Decrypt the real policy on a machine with the age key
+   (`sops -d secrets/tailscale-policy.enc.hujson > /tmp/policy.hujson`), edit it, and add a test for the
+   new rule. `policies/tailscale/policy.hujson` is the anonymized example — keep its shape if you restructure.
+2. Re-encrypt and PR the blob (the diff is opaque by design; describe the change in the PR body). After
+   merge, paste the decrypted policy into the Tailscale admin console (Access controls). The tests must pass.
 3. To add a new tag: first add only its `tagOwners` entry to the live policy and save, then tag the device, then apply
    the full file (a tag can't be applied before the live policy defines its owner).
 4. From a family device, check that Home Assistant and Open WebUI still open.

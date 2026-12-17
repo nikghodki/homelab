@@ -10,7 +10,8 @@ Each recipe ends with a PR. Things outside the repo (DNS, Caddy) are changed by 
 1. Fresh OS, a user with sudo, SSH key from dgx-1 (`ssh-copy-id`).
 2. DHCP reservation on the Nest Wifi Pro.
 3. Tailscale: join the tailnet, then tag it (add `tagOwners` first if the tag is new; [Tailscale](../network/tailscale.md)).
-   Add grants and tests to `policies/tailscale/policy.hujson`.
+   Add grants and tests to the real policy (`secrets/tailscale-policy.enc.hujson`, SOPS-encrypted;
+   `policies/tailscale/policy.hujson` is the anonymized example).
 4. `hosts/inventory.yml`: add it to the right groups; `hosts/host_vars/<name>.yml` for its settings.
 5. From dgx-1: `site.yml`, `pki.yml`, `fleet-metrics.yml`, `collectors.yml`, `lynis.yml` with `--limit <name>`
    (check, real, second run). Optionally `aibom.yml` (`cisco_aibom_enabled: true`), `k3s.yml` ([k3s](../platform/k3s.md)).
