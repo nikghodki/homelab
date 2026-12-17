@@ -130,8 +130,9 @@ Stop here if anything failed: roll back with "Rollback, phase A". Nothing has mo
 
 ### B. Move the clients
 
-1. **User, Tailscale admin console → Access controls**: apply `policies/tailscale/policy.hujson` from the PR in B2
-   (the agent prepares it). The change: one grant
+1. **User, Tailscale admin console → Access controls**: apply the tailnet policy from the PR in B2 (the agent
+   prepares it; decrypt `secrets/tailscale-policy.enc.hujson` — `policies/tailscale/policy.hujson` is now the
+   anonymized example). The change: one grant
    `{"src": ["tag:agent", "tag:home", "tag:robot"], "dst": ["dgx-2"], "ip": ["tcp:4222", "tcp:8883"]}` next to the
    existing dgx-1 grants (kept), and tests `tag:robot` accept `dgx-2:8883`, `dgx-2:4222`; `tag:agent` accept
    `dgx-2:8883`. Harmless on its own (nothing listens on dgx-2's Tailscale IP :4222/:8883 yet). The Jetson is

@@ -13,9 +13,9 @@ description: What lives where in nikghodki/homelab and who applies each folder.
 | `runbooks/` | how-tos: age key, AIBOM, alerting, Argo CD, build-sign, docs site, edge (the front door in k3s), Edge Connector, hardening, Hermes profiles, k3s, Kyverno, MCP admission, MLflow, robot ROS, robot safety, sign-in, simulation, Temporal, web HTTPS | people |
 | `hosts/` | Ansible: `inventory.yml`, `group_vars/`, `host_vars/`, `playbooks/` (22), `roles/` (26), `stacks/` (11 Compose stacks), `files/` (fleet-metrics, LiteLLM guardrail, Pocket ID sync, PKI certs, web CA page) | Ansible from dgx-1 |
 | `cluster/` | `bootstrap/apps/` (app of apps), `platform/` (argocd, kyverno, cnpg-operator, cluster-dns, kube-vip, edge, kube-state-metrics), `apps/` (`_smoke`) | Argo CD |
-| `policies/` | `defenseclaw/` (fleet policy, MCP server registry `mcp-servers.yaml`, edge policy, tests), `kyverno/` (5 ValidatingPolicies + 1 ImageValidatingPolicy), `tailscale/policy.hujson` | Ansible, Argo CD, the Tailscale console |
+| `policies/` | `defenseclaw/` (fleet policy, MCP server registry `mcp-servers.yaml`, edge policy, tests), `kyverno/` (5 ValidatingPolicies + 1 ImageValidatingPolicy), `tailscale/policy.hujson` (anonymized example; the real ACL is `secrets/tailscale-policy.enc.hujson`) | Ansible, Argo CD, the Tailscale console |
 | `identity/` | `pocket-id.yaml` (groups, users, OIDC clients) | `pocketid_sync.py` |
-| `secrets/` | SOPS-encrypted files only (12 + README) | decrypted on dgx-1 / by KSOPS |
+| `secrets/` | SOPS-encrypted files only (18 + README, incl. the Tailscale ACL) | decrypted on dgx-1 / by KSOPS |
 | `agents/` | `hermes/card.yaml` (A2A card) | CI scanners |
 | `tools/` | approved MCP servers: `picoclaw_only/`, `homeassistant/` (`server.yaml`, `tools.json`, `tools.sha256`) | CI scanners |
 | `robots/` | `safety/` (limits + governor code and tests), `sim/` (Isaac Lab README, MuJoCo image, `measure.sh`) | Ansible, by hand |

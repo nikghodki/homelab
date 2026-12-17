@@ -277,8 +277,9 @@ so its rollback below no longer applies ([Rollback](#rollback)).
 `kube-state-metrics` Synced/Healthy; Gatus group `edge` green; `compare-front-doors.sh` `RESULT: same` from dgx-1 and,
 LAN and tailnet, from the Air; `edge-zone.py diff-dnsmasq ~/edge-gateway/dnsmasq/dnsmasq.conf` the same.
 
-1. **User, Tailscale admin console → Access controls.** Apply `policies/tailscale/policy.hujson` from the cutover
-   PR (the agent prepares it): the family/guests grant and the fleet-devices DNS/web grant get `dst: ["dgx-1",
+1. **User, Tailscale admin console → Access controls.** Apply the tailnet policy from the cutover PR (the agent
+   prepares it; decrypt `secrets/tailscale-policy.enc.hujson` — `policies/tailscale/policy.hujson` is now the
+   anonymized example): the family/guests grant and the fleet-devices DNS/web grant get `dst: ["dgx-1",
    "dgx-2"]` instead of `["dgx-1"]` (same ports: `tcp:80`, `tcp:443`, `tcp:53`, `udp:53`), and the tests gain
    `dgx-2:443` accepts for the family and guest users. Harmless on its own: dgx-2 already serves the same door.
 2. **User, Tailscale admin console → DNS → Nameservers.** For the split-DNS domain **`nghodki.ai`**, add

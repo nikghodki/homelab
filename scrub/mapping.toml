@@ -24,18 +24,11 @@ replace = "12345678+alex@users.noreply.github.com"
 [[substitute]]
 find = "nikghodki@gmail.com"
 replace = "alex@example.com"
-[[substitute]]
-find = "vilasghodki@gmail.com"
-replace = "family1@example.com"
-[[substitute]]
-find = "ameyaraul@gmail.com"
-replace = "guest1@example.com"
-[[substitute]]
-find = "vilasghodki"
-replace = "family1"
-[[substitute]]
-find = "ameyaraul"
-replace = "guest1"
+# NOTE: the family/guest email and handle rules that used to live here are gone on purpose: this
+# mapping is public, and after the ACL moved to secrets/tailscale-policy.enc.hujson no tracked file
+# carries those identities. The verify section stays fail-closed ((?i)vilas, (?i)ameya, @gmail.com):
+# if they ever reappear in the tree, the scrub run fails and the rule goes into a gitignored local
+# pattern file, never back into this one.
 [[substitute]]
 find = "nikghodki"
 replace = "alex"
@@ -136,6 +129,9 @@ reason = "scope: picoclaw is the robot agent's page"
 [[delete]]
 glob = "secrets/*.enc.yaml"
 reason = "encrypted to the owner's age key; examples replace these (planned)"
+[[delete]]
+glob = "secrets/*.enc.hujson"
+reason = "encrypted to the owner's age key; the anonymized example (policies/tailscale/policy.hujson) ships instead"
 [[delete]]
 glob = "cluster/**/*.enc.yaml"
 reason = "KSOPS files encrypted to the owner's age key"

@@ -5,6 +5,11 @@ creation_rules:
   - path_regex: ^secrets/.*\.(ya?ml|json|env|ini)$
     encrypted_regex: ^(data|stringData|.*[Kk]ey.*|.*[Tt]oken.*|.*[Pp]ass.*|.*[Ss]ecret.*|canary)$
     age: age1v2qm43q8m6v97ng0rr34td3ukvcv2rjh9y4kk5qvt2u5wxh9xpdqv6tjf9
+  # Whole-file encryption for unstructured secrets: the Tailscale ACL is hujson (the comments carry the
+  # reasoning) and names real accounts, so it lives here, not in policies/tailscale/ (which keeps the
+  # anonymized example). No encrypted_regex: SOPS encrypts the entire file and restores it byte-exact.
+  - path_regex: ^secrets/.*\.enc\.hujson$
+    age: age1v2qm43q8m6v97ng0rr34td3ukvcv2rjh9y4kk5qvt2u5wxh9xpdqv6tjf9
   # Kubernetes Secret manifests that Argo CD applies (KSOPS generators in cluster/). Only data/stringData is
   # encrypted, so kind, name and labels stay readable for Argo CD and kustomize.
   - path_regex: ^cluster/.*\.enc\.ya?ml$
