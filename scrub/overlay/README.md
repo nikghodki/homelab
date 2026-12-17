@@ -1,20 +1,71 @@
 # homelab
 
-Everything needed to run an AI lab at home, as code. A k3s cluster applied by
-GitOps (Argo CD), a LiteLLM gateway in front of local model serving, agent
-hosting with scoped contracts, full observability (metrics, logs, traces,
-alerting), and defense in depth: SOPS-encrypted secrets, Kyverno admission
-policies, DefenseClaw scanning, and CI that polices digest pinning, signatures
-and dependency vulnerabilities on every pull request.
+I run an AI lab at home: two DGX Sparks, a Jetson Orin, a Raspberry Pi and an
+x86 laptop, under a k3s cluster that GitOps runs. Models get served on demand
+behind an OpenAI-compatible gateway, every agent prompt passes a security
+guardrail, and the fleet is observed and backed up like production. This repo
+is that lab, sanitized for cloning: identities, addresses and fleet-private
+files are replaced or removed, and everything else is the working pattern —
+every piece of it runs somewhere real.
 
-This repo is a sanitized snapshot of a working two-DGX-Spark fleet. It doubles
-as a reference implementation: every pattern in it runs somewhere real, and
-the placeholders (see below) are what you replace to make it yours.
+Nothing here is configured by hand. A merged pull request is the only way
+anything changes: CI gates it, Argo CD and Ansible apply it from inside the
+network, and GitHub never gets access into the fleet.
+
+```mermaid
+flowchart TB
+  U(["you · your phone · your coding agents"])
+
+  subgraph FRONT["front door, k3s on both Sparks"]
+    VIP["kube-vip · CoreDNS · Caddy<br/>*.lab.example behind edge-auth (Pocket ID)"]
+  end
+
+  subgraph K3S["k3s cluster: 3 servers (2 Sparks + Jetson) + agent node"]
+    LL["LiteLLM gateway<br/>per-key budgets, DefenseClaw guardrail on every prompt"]
+    WEB["Open WebUI"]
+    ARGO["Argo CD · Kyverno<br/>the only way in is a merged pull request"]
+  end
+
+  subgraph MODELS["model plane: DGXMM serves on demand across both Sparks"]
+    ENG["vLLM · llama.cpp · Basalt engines<br/>registered into LiteLLM dynamically"]
+  end
+
+  subgraph OBS["observability plane"]
+    STACK["VictoriaMetrics · Loki · Tempo · Grafana<br/>vmalert rules · Gatus + ntfy uptime"]
+  end
+
+  subgraph HOSTS["the rest of the fleet"]
+    JET["Jetson Orin<br/>Hermes agent · Home Assistant · LiveKit"]
+    LAP["x86 laptop<br/>docs site · alerting · always on"]
+    PI["Raspberry Pi<br/>edge device"]
+  end
+
+  U --> VIP
+  VIP --> LL
+  VIP --> WEB
+  LL --> ENG
+  JET --> LL
+  LL -. prompts · usage .-> STACK
+  LAP -. builds .-> DOCS["docs.lab.example"]
+```
+
+## The lab at a glance
+
+| | |
+|---|---|
+| Fleet | 2× DGX Spark (GB10 Grace Blackwell, 128 GB unified memory each), Jetson Orin, Raspberry Pi, x86 laptop |
+| Cluster | k3s: 3 servers (both Sparks + Jetson) and an agent node; Argo CD app-of-apps, Kyverno admission, kube-vip front door |
+| Models | [DGXMM](https://github.com/nikghodki/dgxmodelmanager) (its own public repo) serves vLLM / llama.cpp / Basalt on demand; LiteLLM fronts everything with per-key budgets and a DefenseClaw guardrail |
+| Agents | Hermes on the Jetson, an ops agent on Temporal; each agent keeps a card, scopes, budget and DefenseClaw route in `agents/` |
+| Observability | VictoriaMetrics, Loki, Tempo, Grafana; vmalert rules, Gatus and ntfy for uptime |
+| Security | SOPS + age secrets (CI fails on plaintext), digest-pinned cosign-signed images, nightly full-history secret and dependency scans, a Cisco AIBOM of the AI components |
+| Docs | 80 pages of operator documentation, built strict on every PR |
+| Backups | restic on a timer, with restore runbooks |
 
 ## Quickstart
 
 [QUICKSTART.md](QUICKSTART.md) takes you from an empty cluster to a synced
-GitOps home with a model gateway, in about eight steps. The short version:
+GitOps home with a model gateway, in about eight steps:
 
 1. Push this repo to your GitHub.
 2. Replace the identity placeholders (table in the Quickstart).
@@ -26,6 +77,20 @@ GitOps home with a model gateway, in about eight steps. The short version:
    GPU node, or point LiteLLM at any OpenAI-compatible endpoint.
 8. Verify: `kubectl get applications -n argocd`, then `curl .../v1/models`.
 
+## How a change gets in
+
+```mermaid
+flowchart LR
+  PR["pull request"] --> CI["CI: lint · secret and dependency scans<br/>manifest checks · unit suites · strict docs build"]
+  CI -->|green| MERGE["squash merge"]
+  MERGE --> SYNC["Argo CD syncs the cluster<br/>typically under three minutes"]
+  SYNC --> RUN["Kyverno admits only signed, digest-pinned images<br/>Ansible converges the hosts"]
+```
+
+CI also runs the DefenseClaw and Cisco AI scanners over the MCP tools and
+skills in `tools/`. Rollback is a revert, never a hand fix: selfHeal puts
+Git's version back within seconds.
+
 ## What's here
 
 | Path | Holds |
@@ -34,7 +99,7 @@ GitOps home with a model gateway, in about eight steps. The short version:
 | `cluster/` | k3s applications, applied by Argo CD (app-of-apps in `cluster/bootstrap/`) |
 | `agents/` | One folder per agent: card, scopes, budget, DefenseClaw route |
 | `tools/` | Approved MCP servers with tool definitions and scan results; the Argo bootstrap script |
-| `policies/` | DefenseClaw policies, Kyverno rules, Tailscale ACL, NATS accounts |
+| `policies/` | DefenseClaw policies, Kyverno rules, Tailscale ACL example, NATS accounts |
 | `models/` | The model catalog (alias and mode per model) |
 | `secrets/` | SOPS-encrypted with age; the repo is safe to make public, the age key never is |
 | `runbooks/` | What to do when something breaks |
@@ -63,11 +128,24 @@ yours (the Quickstart has the full table and search commands):
 | Placeholder | Means |
 |---|---|
 | `alex`, `alex@example.com` | the operator |
-| `family1`, `guest1` | tailnet ACL identities (example only) |
+| `you@`, `family@`, `guest@example.com` | the tailnet ACL example's identities |
 | `lab.example`, `*.lab.example` | the home domain and its services |
 | `192.168.1.x` | the LAN (last octet keeps hosts distinct) |
 | `100.64.0.x`, `tailnet-example` | Tailscale CGNAT addresses and tailnet name |
 | `ghcr.io/alex`, `github.com/alex` | your container registry and repo |
+
+## Docs
+
+The operator docs — every host, service, network path, runbook and decision,
+with status and known differences from the live state tracked honestly — live
+in `docs-site/` (MkDocs Material, 80 pages). Build them:
+
+```bash
+pip install -r docs-site/requirements-docs.txt
+mkdocs build --strict -f docs-site/mkdocs.yml -d /tmp/site
+```
+
+A broken link or a stale nav entry fails the build, so the docs stay honest.
 
 ## Security posture
 
