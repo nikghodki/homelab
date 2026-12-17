@@ -38,7 +38,7 @@ before deploying — search for each token and adapt:
 | Placeholder | Replace with | Notes |
 |---|---|---|
 | `alex`, `alex@example.com` | you | appears in hostnames, users, docs, ACLs |
-| `family1`, `guest1` | your people | `policies/tailscale/policy.hujson` — or delete the ACL if you don't use Tailscale |
+| `you@`, `family@`, `guest@example.com` | your people | the tailnet ACL example, `policies/tailscale/policy.hujson` — or delete the ACL if you don't use Tailscale |
 | `lab.example`, `*.lab.example` | your domain | CoreDNS zones, Caddy routes, cert names |
 | `192.168.1.x` | your LAN | last octet keeps hosts distinct (`.11`/`.12` are the VIPs) |
 | `100.64.0.x`, `tailnet-example` | your tailnet | Tailscale ACL and edge configs |
