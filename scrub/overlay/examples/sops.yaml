@@ -1,0 +1,21 @@
+# SOPS creation rules for your fleet.
+#
+# 1. Generate your key (never commit the private half):
+#      age-keygen -o ~/.config/sops/age/keys.txt    # prints your public key
+# 2. Copy this file to .sops.yaml in the repo root.
+# 3. Replace age1XXXX... below with YOUR public key (both rules).
+#
+# The private key lives on your control node, in your offline backups, and —
+# since the cluster needs it to decrypt cluster/ — as the Kubernetes Secret
+# argocd/sops-age (tools/bootstrap-argocd.sh creates it). Never in GitHub.
+# runbooks/age-key.md covers storage, restore and rotation.
+creation_rules:
+  # Anything under secrets/ (your plaintext service credentials)
+  - path_regex: ^secrets/.*\.(ya?ml|json|env|ini)$
+    encrypted_regex: ^(data|stringData|.*[Kk]ey.*|.*[Tt]oken.*|.*[Pp]ass.*|.*[Ss]ecret.*|canary)$
+    age: age1XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+  # Kubernetes Secret manifests Argo CD applies (KSOPS generators in cluster/).
+  # Only data/stringData is encrypted, so kind, name and labels stay readable.
+  - path_regex: ^cluster/.*\.enc\.ya?ml$
+    encrypted_regex: ^(data|stringData)$
+    age: age1XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
