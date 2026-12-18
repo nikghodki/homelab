@@ -207,6 +207,59 @@
 		import signed_in 192.168.86.49:4181 admins
 	}
 
+	# Plane (project/issue tracking, cluster/apps/plane): sign in at the door (admins), then Plane's own login
+	# (CE has no SSO, so expect both). The chart's ingress is disabled; these routes mirror its path map to the
+	# fixed ClusterIPs (the kustomization's clusterIP patch) - Caddy never uses kube-dns. /live/ and /spaces are
+	# websockets; reverse_proxy passes the upgrade through untouched.
+	@plane host plane.nghodki.ai
+	handle @plane {
+		route {
+			import session_check admins
+			handle /api* {
+				reverse_proxy 10.43.0.161:8000 {
+					header_up X-Real-IP {remote_host}
+					header_up X-Forwarded-For {remote_host}
+					import strip_session_cookie
+				}
+			}
+			handle /auth* {
+				reverse_proxy 10.43.0.161:8000 {
+					header_up X-Real-IP {remote_host}
+					header_up X-Forwarded-For {remote_host}
+					import strip_session_cookie
+				}
+			}
+			handle /live* {
+				reverse_proxy 10.43.0.162:3000 {
+					header_up X-Real-IP {remote_host}
+					header_up X-Forwarded-For {remote_host}
+					import strip_session_cookie
+				}
+			}
+			handle /spaces* {
+				reverse_proxy 10.43.0.163:3000 {
+					header_up X-Real-IP {remote_host}
+					header_up X-Forwarded-For {remote_host}
+					import strip_session_cookie
+				}
+			}
+			handle /god-mode* {
+				reverse_proxy 10.43.0.164:3000 {
+					header_up X-Real-IP {remote_host}
+					header_up X-Forwarded-For {remote_host}
+					import strip_session_cookie
+				}
+			}
+			handle /* {
+				reverse_proxy 10.43.0.160:3000 {
+					header_up X-Real-IP {remote_host}
+					header_up X-Forwarded-For {remote_host}
+					import strip_session_cookie
+				}
+			}
+		}
+	}
+
 	@ca host ca.nghodki.ai
 	handle @ca {
 		root * /etc/caddy/ca

@@ -183,6 +183,7 @@ nav:
           - services/kips.md
           - services/voice.md
           - services/backup-server.md
+          - services/plane.md
       - Agents and AI:
           - agents/index.md
           - agents/hermes.md

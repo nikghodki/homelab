@@ -46,6 +46,17 @@
       "matchStrings": [
         "version: \"(?<currentValue>[^\"]+)\"\\s+# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)"
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "Plane's rendered manifests (cluster/apps/plane/plane.yaml): image pins repo:tag@sha256, including the four bundled stores. Upgrade procedure: cluster/apps/plane/README.md",
+      "managerFilePatterns": [
+        "/^cluster/apps/plane/plane\\.yaml$/"
+      ],
+      "matchStrings": [
+        "image: (?<depName>[a-z0-9][a-z0-9./_-]*):(?<currentValue>[A-Za-z0-9][A-Za-z0-9._-]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [

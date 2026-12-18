@@ -9,6 +9,7 @@ description: "Every service in the fleet in one table: URL, host, port, how it i
 | DGXMM | `dgxmanager.nghodki.ai` | dgx-1 | 127.0.0.1:8090 | DGXMM project | Gatus `dgxmanager.nghodki.ai` | [Model plane](../agents/model-plane.md) |
 | Ops agent | `ops-agent.nghodki.ai` | k3s, both Sparks | ClusterIP 10.43.0.140:8080 (portal), .141 (ingest) | Argo CD (`ops`, `ops-agent-rbac`) | Gatus group `ops-agent` (heartbeat, portal, ingest) | [Ops agent](ops-agent.md) |
 | Open WebUI | `webui.nghodki.ai` | dgx-1 (k3s) | ClusterIP 10.43.0.130:8080 | Argo CD | Gatus `webui.nghodki.ai` | [Open WebUI](open-webui.md) |
+| Plane | `plane.nghodki.ai` | k3s (scheduler's choice) | ClusterIP .160–.164 (web/api/live/space/admin) | Argo CD (`plane`, rendered Helm chart) | Gatus `plane.nghodki.ai` (302) | [Plane](plane.md) |
 | NATS | `nats.nghodki.ai` | dgx-1 | 4222, 8883 | `bus.yml` | Gatus `NATS (TLS)`, `NATS MQTT` | [NATS](nats.md) |
 | Fleet broker and API | `fleet.nghodki.ai` | dgx-1 | 8884, 8971 | `fleet.yml` | Gatus `Fleet MQTT`, `Fleet API` | [Fleet broker](fleet-broker.md) |
 | Pocket ID | `id.nghodki.ai` | dgx-2 (k3s) | ClusterIP 10.43.0.155:1411 | Argo CD (`pocket-id`) | Gatus `id.nghodki.ai (Pocket ID)`, Homepage monitor `/healthz` | [Pocket ID](pocket-id.md) |

@@ -1,0 +1,99 @@
+# Plane (makeplane/plane, AGPL-3.0): project/issue tracking for the fleet. Rendered from the official Helm chart
+# rather than hand-written so upstream keeps owning the workload shape; provenance, the render command and the
+# upgrade procedure are in README.md. The chart's ingress is disabled - the front door routes plane.nghodki.ai
+# (Caddyfile @plane: session_check admins, then the chart's own path map to the fixed ClusterIPs below).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: plane
+resources:
+  - namespace.yaml
+  - plane.yaml
+  - networkpolicies.yaml
+generators:
+  - secret-generator.yaml
+# The three patch groups the chart's render needs (all inline so the targets stay visible):
+#   resources  - Kyverno requires cpu+memory requests and limits on every container, init ones included; the
+#                chart sets them for the seven app deployments but not for its four stores or two jobs. Sized
+#                for a family-scale instance; the stores stay small, the migrator gets cold-start headroom.
+#   clusterIP  - the front door's Caddy proxies to these five services by address and never uses kube-dns
+#                (Caddyfile header), so the addresses must not drift. Ranges in use: platform .53-.120, apps
+#                .130-.155; plane takes .160-.164. The stores keep chart-assigned addresses.
+#   labels     - the chart renders the bucket job's pod template without labels; the plane-jobs NetworkPolicy
+#                selects on app.name like every other plane workload.
+patches:
+  - target: {kind: StatefulSet, name: plane-pgdb-wl}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: {cpu: 100m, memory: 250Mi}
+          limits: {cpu: 1000m, memory: 1Gi}
+  - target: {kind: StatefulSet, name: plane-redis-wl}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: {cpu: 50m, memory: 64Mi}
+          limits: {cpu: 250m, memory: 256Mi}
+  - target: {kind: StatefulSet, name: plane-rabbitmq-wl}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {cpu: 600m, memory: 768Mi}
+  - target: {kind: StatefulSet, name: plane-minio-wl}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {cpu: 400m, memory: 512Mi}
+  - target: {kind: Job, name: plane-api-migrate-1}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {cpu: 500m, memory: 768Mi}
+  - target: {kind: Job, name: plane-minio-bucket-1}
+    patch: |-
+      - op: add
+        path: /spec/template/spec/initContainers/0/resources
+        value:
+          requests: {cpu: 10m, memory: 16Mi}
+          limits: {cpu: 50m, memory: 64Mi}
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: {cpu: 20m, memory: 32Mi}
+          limits: {cpu: 100m, memory: 128Mi}
+      - op: add
+        path: /spec/template/metadata/labels
+        value:
+          app.name: plane-plane-minio-bucket
+  - target: {kind: Service, name: plane-web}
+    patch: |-
+      - op: add
+        path: /spec/clusterIP
+        value: 10.43.0.160
+  - target: {kind: Service, name: plane-api}
+    patch: |-
+      - op: add
+        path: /spec/clusterIP
+        value: 10.43.0.161
+  - target: {kind: Service, name: plane-live}
+    patch: |-
+      - op: add
+        path: /spec/clusterIP
+        value: 10.43.0.162
+  - target: {kind: Service, name: plane-space}
+    patch: |-
+      - op: add
+        path: /spec/clusterIP
+        value: 10.43.0.163
+  - target: {kind: Service, name: plane-admin}
+    patch: |-
+      - op: add
+        path: /spec/clusterIP
+        value: 10.43.0.164
