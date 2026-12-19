@@ -11,7 +11,9 @@
 # imagePullPolicy Always -> IfNotPresent (a digest is immutable; Always would hammer the registries),
 # and the securityContext hardening (seccomp RuntimeDefault on every pod, allowPrivilegeEscalation
 # false on every container - the chart exposes no securityContext values; this is what satisfies
-# Trivy KSV-0118, verified with the scanner, no ignore entry needed).
+# Trivy KSV-0118, verified with the scanner). KSV-0014 (read-only root) is a scoped, expiring
+# .trivyignore.yaml entry instead: the chart mounts no writable /tmp or socket dirs, so it
+# would break the stores' first sync - see the entry's reason and this directory's README.
 # Source: plane-ce/templates/service-account.yaml
 apiVersion: v1
 automountServiceAccountToken: true

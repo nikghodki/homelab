@@ -69,9 +69,16 @@ Post-process the render into `plane.yaml`:
 4. **Harden every workload**: `seccompProfile: RuntimeDefault` at pod level and `allowPrivilegeEscalation: false`
    on every container, init ones included. The chart exposes no securityContext values, and without an explicit
    context Trivy's KSV-0118 (HIGH) fires on all thirteen workloads. Verified with the scanner: those two fields
-   alone clear KSV-0118 — no `.trivyignore` entry. (All eleven images default to root per their config blobs;
-   moving to `runAsNonRoot` is future work — the stores' entrypoints drop to their service user internally, and
-   the app images are untested non-root.)
+   alone clear KSV-0118. (All eleven images default to root per their config blobs; moving to `runAsNonRoot` is
+   future work — the stores' entrypoints drop to their service user internally, and the app images are untested
+   non-root.)
+
+   The scanner additionally wants `readOnlyRootFilesystem: true` on every container (KSV-0014): the chart exposes
+   no writable mounts for what the workloads need at runtime (postgres' socket directory, Erlang's `/tmp`,
+   Django's `__pycache__`), so that one is a scoped, expiring `.trivyignore.yaml` entry instead — the real fix is
+   upstream chart support or the non-root migration above. **Scan with the version pr-checks pins** (the env's
+   `TRIVY_IMAGE` tag): the rule evaluation differs across trivy versions, and a newer local trivy can report clean
+   what CI fails.
 
 The committed file also carries a provenance header and a file-level `# yamllint disable` (the chart's rendered
 indentation and trailing spaces are its own) — keep both across re-renders.
