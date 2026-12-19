@@ -12,7 +12,7 @@ beyond the fleet's own users).
 | `plane.yaml` | the chart's rendered manifests (25 objects), post-processed: Secrets removed, images digest-pinned, `pullPolicy: Always` → `IfNotPresent` |
 | `*.enc.yaml` + `secret-generator.yaml` | the five Secrets the chart renders from values (app keys/URLs, pgdb, rabbitmq, doc-store, live), KSOPS-encrypted for the fleet age key |
 | `networkpolicies.yaml` | only the front door's Caddy reaches the user-facing workloads; egress is DNS + the namespace (Plane calls no internet service) |
-| `kustomization.yaml` patches | three groups, inline so the targets stay visible: Kyverno resource requests/limits for the four stores and two jobs (the chart omits them), fixed ClusterIPs `.160`–`.164` for web/api/live/space/admin (Caddy proxies by address, never via kube-dns), and `app.name` on the bucket job's pod template (the chart renders it label-less; the jobs NetworkPolicy selects on it) |
+| `kustomization.yaml` patches | three groups, inline so the targets stay visible: Kyverno resource requests/limits for the four stores and two jobs (the chart omits them), fixed ClusterIPs `.160`–`.164` for web/api/live/space/admin (Caddy proxies by address, never via kube-dns), and the bucket job's pod-template labels — the chart renders that template label-less (unlike the migration job), and the NetworkPolicy selectors need `app.kubernetes.io/name=plane-ce` (plane-data ingress) and `app.name` (plane-jobs egress) |
 
 Bundled data stores (chart defaults, `local-path` storage class like `litellm-db`): postgres 15.7, valkey 8.1,
 rabbitmq 3.13, and `pgsty/silo` (the chart's MinIO replacement) for uploads. Versions ride `planeVersion`
