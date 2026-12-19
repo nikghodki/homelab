@@ -15,10 +15,11 @@ description: "Project and issue tracking for the fleet: issues, bugs and tickets
 ## How it fits
 
 Plane is the fleet's issue tracker: one project per workstream, issues with priorities and labels for
-bugs, features and chores, boards for status. The workloads are upstream's — the chart owns their shape and
-the repo post-processes the render (digest-pinned images, Kyverno resource patches, fixed ClusterIPs
-`.160`–`.164`, KSOPS-encrypted secrets). The network boundary is the repo's: only the front door's Caddy
-may reach the user-facing services, and egress is DNS plus the namespace — Plane calls no internet service.
+bugs, features and chores, boards for status. The workloads are upstream's — the chart owns their shape, and
+the repo post-processes the render (digest-pinned images, securityContext hardening) and layers the fleet's
+conventions on top with kustomize (resource limits, fixed ClusterIPs `.160`–`.164`, KSOPS-encrypted secrets).
+The network boundary is the repo's: only the front door's Caddy may reach the user-facing services, and
+egress is DNS plus the namespace — Plane calls no internet service.
 
 ## First run and operations
 

@@ -66,6 +66,15 @@ Post-process the render into `plane.yaml`:
      https://registry-1.docker.io/v2/<repo>/manifests/<tag> | grep -i docker-content-digest`
 3. Normalize bare image names to `docker.io/…` (the chart mixes forms) and set `imagePullPolicy: IfNotPresent`
    (a digest is immutable; `Always` would hammer the registries on every pod start).
+4. **Harden every workload**: `seccompProfile: RuntimeDefault` at pod level and `allowPrivilegeEscalation: false`
+   on every container, init ones included. The chart exposes no securityContext values, and without an explicit
+   context Trivy's KSV-0118 (HIGH) fires on all thirteen workloads. Verified with the scanner: those two fields
+   alone clear KSV-0118 — no `.trivyignore` entry. (All eleven images default to root per their config blobs;
+   moving to `runAsNonRoot` is future work — the stores' entrypoints drop to their service user internally, and
+   the app images are untested non-root.)
+
+The committed file also carries a provenance header and a file-level `# yamllint disable` (the chart's rendered
+indentation and trailing spaces are its own) — keep both across re-renders.
 
 Then re-run the digest/label/clusterIP/resource checks (`kubectl kustomize` + the CI scripts) — the patches
 target object names; if an upgrade renames one, kustomize fails loudly, which is the point.
