@@ -18,8 +18,9 @@ generators:
 #   clusterIP  - the front door's Caddy proxies to these five services by address and never uses kube-dns
 #                (Caddyfile header), so the addresses must not drift. Ranges in use: platform .53-.120, apps
 #                .130-.155; plane takes .160-.164. The stores keep chart-assigned addresses.
-#   labels     - the chart renders the bucket job's pod template without labels; the plane-jobs NetworkPolicy
-#                selects on app.name like every other plane workload.
+#   labels     - the chart renders the bucket job's pod template with no labels (the migration job's template
+#                does get them); the patch gives it the functional minimum: plane-data's ingress selector needs
+#                app.kubernetes.io/name=plane-ce, plane-jobs' egress selector needs app.name.
 patches:
   - target: {kind: StatefulSet, name: plane-pgdb-wl}
     patch: |-
@@ -68,9 +69,17 @@ patches:
         value:
           requests: {cpu: 20m, memory: 32Mi}
           limits: {cpu: 100m, memory: 128Mi}
+      # The chart renders this job's pod template with NO labels (the migration job's
+      # template does get them). A JSON6902 `add` on the labels path replaces the whole
+      # map, so the value must be the complete functional set: plane-data's NetworkPolicy
+      # admits ingress to the stores only from pods carrying app.kubernetes.io/name=plane-ce
+      # (without it the job's mc cannot reach silo - a live failure plus a labelled debug
+      # pod proved exactly that), and plane-jobs selects on app.name for egress.
       - op: add
         path: /spec/template/metadata/labels
         value:
+          app.kubernetes.io/name: plane-ce
+          app.kubernetes.io/instance: plane
           app.name: plane-plane-minio-bucket
   - target: {kind: Service, name: plane-web}
     patch: |-
