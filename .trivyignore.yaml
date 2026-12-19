@@ -41,6 +41,17 @@ misconfigurations:
     paths: ["cluster/apps/open-webui/image/Dockerfile"]
     expired_at: 2027-01-12
     statement: overlay of the upstream Open WebUI image, which runs as root; the pod is unprivileged with no capabilities
+  # Plane (cluster/apps/plane, decision 0016): KSV-0014 wants readOnlyRootFilesystem on every container. The upstream
+  # chart exposes no writable mounts for what its workloads need at runtime (postgres' socket directory, Erlang's /tmp,
+  # Django's __pycache__ and /tmp), so a read-only root without per-workload emptyDir surgery in the render would
+  # break the first sync. The workloads are hardened instead - seccomp RuntimeDefault and no privilege escalation
+  # everywhere, which clears KSV-0118 at the source - and network-isolated (only the front door's Caddy may reach
+  # them; egress DNS + the namespace). The fix at source is upstream chart support (or the non-root migration the
+  # app README tracks); revisit on expiry.
+  - id: KSV-0014
+    paths: ["cluster/apps/plane/plane.yaml"]
+    expired_at: 2027-01-17
+    statement: chart workloads need writable /tmp, socket dirs and pycache; hardening + isolation applied, upstream fix pending
 
 # Image vulnerabilities with no fixed upstream image yet (nightly-scan.yml scans every pinned image with this file).
 # Each one is scoped to the vulnerable package version (purls), has a reason, and expires 30 days out at most:

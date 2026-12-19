@@ -1,0 +1,1078 @@
+# yamllint disable
+# (generated file: the chart's rendered indentation and trailing spaces are its own; a re-render
+#  reintroduces them - see README.md "Rendering and upgrading")
+# Plane (makeplane/plane, AGPL-3.0): project/issue tracking for the fleet, rendered from the official
+# Helm chart rather than hand-written, so upstream keeps owning the workload shape. Provenance and the
+# upgrade procedure are in this directory's README.md; do not hand-edit images (Renovate pins the digests).
+#
+# Rendered: helm template plane plane-ce-1.9.4.tgz --namespace plane -f <the overrides in README.md>
+# Post-processed here: the five Secrets removed (they live as KSOPS-encrypted *.enc.yaml next to this
+# file), every image normalized to its registry and pinned to its multi-arch index digest,
+# imagePullPolicy Always -> IfNotPresent (a digest is immutable; Always would hammer the registries),
+# and the securityContext hardening (seccomp RuntimeDefault on every pod, allowPrivilegeEscalation
+# false on every container - the chart exposes no securityContext values; this is what satisfies
+# Trivy KSV-0118, verified with the scanner). KSV-0014 (read-only root) is a scoped, expiring
+# .trivyignore.yaml entry instead: the chart mounts no writable /tmp or socket dirs, so it
+# would break the stores' first sync - see the entry's reason and this directory's README.
+# Source: plane-ce/templates/service-account.yaml
+apiVersion: v1
+automountServiceAccountToken: true
+kind: ServiceAccount
+metadata:
+  namespace: plane
+  name: plane-srv-account
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+
+---
+# Source: plane-ce/templates/config-secrets/app-env.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: plane
+  name: plane-app-vars
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+data:
+  SENTRY_DSN: ""
+  SENTRY_ENVIRONMENT: ""
+  DEBUG: "0"
+  DOCKERIZED: "1"
+  GUNICORN_WORKERS: "1"
+  MINIO_ENDPOINT_SSL: "0"
+  API_KEY_RATE_LIMIT: "60/minute"
+  ENABLE_DRF_SPECTACULAR: "0"
+  WEB_URL: "http://plane.example.com"
+  CORS_ALLOWED_ORIGINS: "http://plane.example.com,https://plane.example.com"
+
+---
+# Source: plane-ce/templates/config-secrets/live-env.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: plane
+  name: plane-live-vars
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+data:
+  API_BASE_URL: "http://plane-api.plane.svc.cluster.local:8000/"
+  LIVE_BASE_PATH: "/live"
+
+
+---
+# Source: plane-ce/templates/workloads/admin.deployment.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: plane
+  name: plane-admin
+  labels:
+    app.name: plane-plane-admin
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  clusterIP: None
+  ports:
+  - name: admin-3000
+    port: 3000
+    protocol: TCP
+    targetPort: 3000
+  selector:
+    app.name: plane-plane-admin
+---
+# Source: plane-ce/templates/workloads/api.deployment.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: plane
+  name: plane-api
+  labels:
+    app.name: plane-plane-api
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  clusterIP: None
+  ports:
+  - name: api-8000
+    port: 8000
+    protocol: TCP
+    targetPort: 8000
+  selector:
+    app.name: plane-plane-api
+---
+# Source: plane-ce/templates/workloads/live.deployment.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: plane
+  name: plane-live
+  labels:
+    app.name: plane-plane-live
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  clusterIP: None
+  ports:
+  - name: live-3000
+    port: 3000
+    protocol: TCP
+    targetPort: 3000
+  selector:
+    app.name: plane-plane-live
+---
+# Source: plane-ce/templates/workloads/minio.stateful.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: plane
+  name: plane-minio
+  labels:
+    app.name: plane-plane-minio
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  clusterIP: None
+  ports:
+  - name: minio-api-9000
+    port: 9000
+    protocol: TCP
+    targetPort: 9000
+  - name: minio-console-9090
+    port: 9090
+    protocol: TCP
+    targetPort: 9090
+  selector:
+    app.name: plane-plane-minio
+---
+# Source: plane-ce/templates/workloads/postgres.stateful.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: plane
+  name: plane-pgdb
+  labels:
+    app.name: plane-plane-pgdb
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  clusterIP: None
+  ports:
+  - name: pg-5432
+    port: 5432
+    protocol: TCP
+    targetPort: 5432
+  selector:
+    app.name: plane-plane-pgdb
+---
+# Source: plane-ce/templates/workloads/rabbitmq.stateful.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: plane
+  name: plane-rabbitmq
+  labels:
+    app.name: plane-plane-rabbitmq
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  clusterIP: None
+  ports:
+  - name: rabbitmq-5672
+    port: 5672
+    protocol: TCP
+    targetPort: 5672
+  - name: rabbitmq-mgmt-15672
+    port: 15672
+    protocol: TCP
+    targetPort: 15672
+  selector:
+    app.name: plane-plane-rabbitmq
+---
+# Source: plane-ce/templates/workloads/redis.stateful.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: plane
+  name: plane-redis
+  labels:
+    app.name: plane-plane-redis
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  clusterIP: None
+  ports:
+  - name: redis-6379
+    port: 6379
+    protocol: TCP
+    targetPort: 6379
+  selector:
+    app.name: plane-plane-redis
+---
+# Source: plane-ce/templates/workloads/space.deployment.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: plane
+  name: plane-space
+  labels:
+    app.name: plane-plane-space
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  clusterIP: None
+  ports:
+  - name: space-3000
+    port: 3000
+    protocol: TCP
+    targetPort: 3000
+  selector:
+    app.name: plane-plane-space
+---
+# Source: plane-ce/templates/workloads/web.deployment.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: plane
+  name: plane-web
+  labels:
+    app.name: plane-plane-web
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  clusterIP: None
+  ports:
+  - name: web-3000
+    port: 3000
+    protocol: TCP
+    targetPort: 3000
+  selector:
+    app.name: plane-plane-web
+---
+# Source: plane-ce/templates/workloads/admin.deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: plane
+  name: plane-admin-wl
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.name: plane-plane-admin
+  template:
+    metadata:
+      namespace: plane
+      labels:
+        app.name: plane-plane-admin
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+    spec:
+      containers:
+      - name: plane-admin
+        imagePullPolicy: IfNotPresent
+        image: 
+          artifacts.plane.so/makeplane/plane-admin:v1.5.2@sha256:738ad7966104582cfc1852ec94980de8bd3a8b92a9ec223556f844e47ac2379d
+        stdin: true
+        tty: true
+        resources:
+          requests:
+            memory: "50Mi"
+            cpu: "50m"
+          limits:
+            memory: "1000Mi"
+            cpu: "500m"
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+# Source: plane-ce/templates/workloads/api.deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: plane
+  name: plane-api-wl
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.name: plane-plane-api
+  template:
+    metadata:
+      namespace: plane
+      labels:
+        app.name: plane-plane-api
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+      annotations:
+        checksum/config: "2b57dbf9971342b66ec458a3e6b4ae9fa0c0887ab903a0da6de04152bbd37d87"
+    spec:
+      containers:
+      - name: plane-api
+        imagePullPolicy: IfNotPresent
+        image: 
+          artifacts.plane.so/makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
+        stdin: true
+        tty: true
+        resources:
+          requests:
+            memory: "50Mi"
+            cpu: "50m"
+          limits:
+            memory: "1000Mi"
+            cpu: "500m"
+        command:
+        - ./bin/docker-entrypoint-api.sh
+        envFrom:
+        - configMapRef:
+            name: plane-app-vars
+            optional: false
+        - secretRef:
+            name: plane-app-secrets
+            optional: false
+        - secretRef:
+            name: plane-doc-store-secrets
+            optional: false
+        readinessProbe:
+          failureThreshold: 30
+          httpGet:
+            path: /
+            port: 8000
+            scheme: HTTP
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 1
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+# Source: plane-ce/templates/workloads/beat-worker.deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: plane
+  name: plane-beat-worker-wl
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.name: plane-plane-beat-worker
+  template:
+    metadata:
+      namespace: plane
+      labels:
+        app.name: plane-plane-beat-worker
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+      annotations:
+        checksum/config: "2b57dbf9971342b66ec458a3e6b4ae9fa0c0887ab903a0da6de04152bbd37d87"
+    spec:
+      containers:
+      - name: plane-beat-worker
+        imagePullPolicy: IfNotPresent
+        image: 
+          artifacts.plane.so/makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
+        stdin: true
+        tty: true
+        resources:
+          requests:
+            memory: "50Mi"
+            cpu: "50m"
+          limits:
+            memory: "1000Mi"
+            cpu: "500m"
+        command:
+        - ./bin/docker-entrypoint-beat.sh
+        envFrom:
+        - configMapRef:
+            name: plane-app-vars
+            optional: false
+        - secretRef:
+            name: plane-app-secrets
+            optional: false
+        - secretRef:
+            name: plane-doc-store-secrets
+            optional: false
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+# Source: plane-ce/templates/workloads/live.deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: plane
+  name: plane-live-wl
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.name: plane-plane-live
+  template:
+    metadata:
+      namespace: plane
+      labels:
+        app.name: plane-plane-live
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+      annotations:
+        checksum/config: "9487f3e5c9ac68522704f1d1fb30e36ce97a3ce6fb27022dad705e3bd39a678b"
+    spec:
+      containers:
+      - name: plane-live
+        imagePullPolicy: IfNotPresent
+        image: 
+          artifacts.plane.so/makeplane/plane-live:v1.5.2@sha256:a16309812284233a4cd200d0a68ae693427369ec8207fda9fe58be5dc064cd54
+        stdin: true
+        tty: true
+        resources:
+          requests:
+            memory: "50Mi"
+            cpu: "50m"
+          limits:
+            memory: "1000Mi"
+            cpu: "500m"
+        envFrom:
+        - configMapRef:
+            name: plane-live-vars
+            optional: false
+        - secretRef:
+            name: plane-live-secrets
+            optional: false
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+# Source: plane-ce/templates/workloads/space.deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: plane
+  name: plane-space-wl
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.name: plane-plane-space
+  template:
+    metadata:
+      namespace: plane
+      labels:
+        app.name: plane-plane-space
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+    spec:
+      containers:
+      - name: plane-space
+        imagePullPolicy: IfNotPresent
+        image: 
+          artifacts.plane.so/makeplane/plane-space:v1.5.2@sha256:f801ae34a5d79a750fe11ad326385ba5a878912c98b5f5e99f6f67ac0a308b68
+        stdin: true
+        tty: true
+        resources:
+          requests:
+            memory: "50Mi"
+            cpu: "50m"
+          limits:
+            memory: "1000Mi"
+            cpu: "500m"
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+# Source: plane-ce/templates/workloads/web.deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: plane
+  name: plane-web-wl
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.name: plane-plane-web
+  template:
+    metadata:
+      namespace: plane
+      labels:
+        app.name: plane-plane-web
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+    spec:
+      containers:
+      - name: plane-web
+        imagePullPolicy: IfNotPresent
+        image: 
+          artifacts.plane.so/makeplane/plane-frontend:v1.5.2@sha256:8ac1953b7a4d8d3d0ab0081677a4a12aaac8aa8297ca29faaba443ef0cea8b1e
+        stdin: true
+        tty: true
+        resources:
+          requests:
+            memory: "50Mi"
+            cpu: "50m"
+          limits:
+            memory: "1000Mi"
+            cpu: "500m"
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+# Source: plane-ce/templates/workloads/worker.deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: plane
+  name: plane-worker-wl
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.name: plane-plane-worker
+  template:
+    metadata:
+      namespace: plane
+      labels:
+        app.name: plane-plane-worker
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+      annotations:
+        checksum/config: "2b57dbf9971342b66ec458a3e6b4ae9fa0c0887ab903a0da6de04152bbd37d87"
+    spec:
+      containers:
+      - name: plane-worker
+        imagePullPolicy: IfNotPresent
+        image: 
+          artifacts.plane.so/makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
+        stdin: true
+        tty: true
+        resources:
+          requests:
+            memory: "50Mi"
+            cpu: "50m"
+          limits:
+            memory: "1000Mi"
+            cpu: "500m"
+        command:
+        - ./bin/docker-entrypoint-worker.sh
+        envFrom:
+        - configMapRef:
+            name: plane-app-vars
+            optional: false
+        - secretRef:
+            name: plane-app-secrets
+            optional: false
+        - secretRef:
+            name: plane-doc-store-secrets
+            optional: false
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+# Source: plane-ce/templates/workloads/minio.stateful.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  namespace: plane
+  name: plane-minio-wl
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  selector:
+    matchLabels:
+      app.name: plane-plane-minio
+  serviceName: plane-minio
+  template:
+    metadata:
+      labels:
+        app.name: plane-plane-minio
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+      annotations:
+        checksum/doc-store: "6f2f84aa1b4c59d9d9d87a556d48451f45da318ce413a58b9bfb7c81c492b2d4"
+    spec:
+      containers:
+      - image: 
+          docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z@sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46
+        imagePullPolicy: IfNotPresent
+        name: plane-minio
+        stdin: true
+        tty: true
+        # command:
+        args:
+        - server
+        - /data
+        - --console-address
+        - :9090
+        envFrom:
+        - secretRef:
+            name: plane-doc-store-secrets
+            optional: false
+        volumeMounts:
+        - mountPath: /data
+          name: pvc-plane-minio-vol
+          subPath: ''
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+  volumeClaimTemplates:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      creationTimestamp:
+      namespace: plane
+      name: pvc-plane-minio-vol
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: "1Gi"
+      storageClassName: local-path
+      volumeMode: Filesystem
+---
+# Source: plane-ce/templates/workloads/postgres.stateful.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  namespace: plane
+  name: plane-pgdb-wl
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  selector:
+    matchLabels:
+      app.name: plane-plane-pgdb
+  serviceName: plane-pgdb
+  template:
+    metadata:
+      labels:
+        app.name: plane-plane-pgdb
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+    spec:
+      containers:
+      - image: 
+          docker.io/library/postgres:15.7-alpine@sha256:468d34fefd6338031787c7b8e94078975b3aaf4d66c7ead25c39cd3ba46a15c6
+        imagePullPolicy: IfNotPresent
+        name: plane-pgdb
+        stdin: true
+        tty: true
+        env:
+        - name: PGDATA
+          value: /var/lib/postgresql/data/plane
+        envFrom:
+        - secretRef:
+            name: plane-pgdb-secrets
+        volumeMounts:
+        - mountPath: /var/lib/postgresql/data
+          name: pvc-plane-pgdb-vol
+          subPath: ''
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+  volumeClaimTemplates:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      creationTimestamp:
+      namespace: plane
+      name: pvc-plane-pgdb-vol
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: "1Gi"
+      storageClassName: local-path
+      volumeMode: Filesystem
+---
+# Source: plane-ce/templates/workloads/rabbitmq.stateful.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  namespace: plane
+  name: plane-rabbitmq-wl
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  selector:
+    matchLabels:
+      app.name: plane-plane-rabbitmq
+  serviceName: plane-rabbitmq
+  template:
+    metadata:
+      labels:
+        app.name: plane-plane-rabbitmq
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+    spec:
+      containers:
+      - image: 
+          docker.io/library/rabbitmq:3.13.6-management-alpine@sha256:611107e29cce05c2acd968325d5dcbde7e2fee404970f1ead75fdb22be2821b3
+        imagePullPolicy: "IfNotPresent"
+        name: plane-rabbitmq
+        stdin: true
+        tty: true
+        envFrom:
+        - secretRef:
+            name: plane-rabbitmq-secrets
+            optional: false
+        volumeMounts:
+        - mountPath: /var/lib/rabbitmq
+          name: pvc-plane-rabbitmq-vol
+          subPath: ''
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+  volumeClaimTemplates:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      creationTimestamp:
+      namespace: plane
+      name: pvc-plane-rabbitmq-vol
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: "100Mi"
+      storageClassName: local-path
+      volumeMode: Filesystem
+---
+# Source: plane-ce/templates/workloads/redis.stateful.yaml
+# REDIS WORKLOAD
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  namespace: plane
+  name: plane-redis-wl
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  selector:
+    matchLabels:
+      app.name: plane-plane-redis
+  serviceName: plane-redis
+  template:
+    metadata:
+      labels:
+        app.name: plane-plane-redis
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+    spec:
+      containers:
+      - image: 
+          docker.io/valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
+        imagePullPolicy: IfNotPresent
+        name: plane-redis
+        stdin: true
+        tty: true
+        volumeMounts:
+        - mountPath: /data
+          name: pvc-plane-redis-vol
+          subPath: ''
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+  volumeClaimTemplates:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      creationTimestamp:
+      namespace: plane
+      name: pvc-plane-redis-vol
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: "100Mi"
+      storageClassName: local-path
+      volumeMode: Filesystem
+---
+# Source: plane-ce/templates/workloads/migrator.job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  namespace: plane
+  name: plane-api-migrate-1
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app.name: plane-plane-api-migrate
+        helm.sh/chart: plane-ce-1.9.4
+        app.kubernetes.io/name: plane-ce
+        app.kubernetes.io/instance: plane
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/version: "1.5.1"
+      annotations:
+        checksum/config: "2b57dbf9971342b66ec458a3e6b4ae9fa0c0887ab903a0da6de04152bbd37d87"
+    spec:
+      containers:
+      - name: plane-api-migrate
+        image: 
+          artifacts.plane.so/makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
+        command:
+        - ./bin/docker-entrypoint-migrator.sh
+        imagePullPolicy: IfNotPresent
+        envFrom:
+        - configMapRef:
+            name: plane-app-vars
+            optional: false
+        - secretRef:
+            name: plane-app-secrets
+            optional: false
+        - secretRef:
+            name: plane-doc-store-secrets
+            optional: false
+        securityContext:
+          allowPrivilegeEscalation: false
+      restartPolicy: OnFailure
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+# Source: plane-ce/templates/workloads/minio.stateful.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  namespace: plane
+  name: plane-minio-bucket-1
+  labels:
+    helm.sh/chart: plane-ce-1.9.4
+    app.kubernetes.io/name: plane-ce
+    app.kubernetes.io/instance: plane
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.5.1"
+spec:
+  backoffLimit: 6
+  completionMode: NonIndexed
+  template:
+    metadata:
+      namespace: plane
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+      - name: init
+        image: 
+          docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+        command: ['sh', '-c', "until nslookup  plane-minio.plane.svc.cluster.local;
+            do echo waiting for  plane-minio; sleep 2; done"]
+        securityContext:
+          allowPrivilegeEscalation: false
+      containers:
+      - command:
+        - /bin/sh
+        args:
+        - '-c'
+        - >-
+          i=0;
+          until /usr/bin/mc alias set plane-app-minio
+          http://plane-minio.plane.svc.cluster.local:9000 "$AWS_ACCESS_KEY_ID" "$AWS_SECRET_ACCESS_KEY";
+          do i=$((i+1)); [ "$i" -ge 30 ] && exit 1; sleep 2; done;
+          /usr/bin/mc mb --ignore-existing plane-app-minio/$AWS_S3_BUCKET_NAME &&
+          printf '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::%s/*"]}]}'
+          "$AWS_S3_BUCKET_NAME" > /tmp/anonymous-read.json &&
+          /usr/bin/mc anonymous set-json /tmp/anonymous-read.json plane-app-minio/$AWS_S3_BUCKET_NAME
+        envFrom:
+        - secretRef:
+            name: plane-doc-store-secrets
+            optional: false
+        image: 
+          docker.io/pgsty/mc:RELEASE.2026-09-16T00-00-00Z@sha256:cfc83108c3abb371f8fb84d99c1fdc88f8c237e022409b0081fb7c0a3be634dd
+        imagePullPolicy: IfNotPresent
+        name: plane-minio-bucket
+        securityContext:
+          allowPrivilegeEscalation: false
+      serviceAccount: plane-srv-account
+      serviceAccountName: plane-srv-account
+      terminationGracePeriodSeconds: 120
+
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault

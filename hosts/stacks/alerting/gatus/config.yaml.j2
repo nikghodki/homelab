@@ -29,6 +29,8 @@ endpoints:
   - {name: ops.nghodki.ai (Homepage), group: web, url: "https://192.168.86.11/", headers: {Host: ops.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 1m, conditions: ["[STATUS] == 302"], alerts: [{type: ntfy}]}
   # Docs site on the Dell's ops stack (runbooks/docs-site.md). Signed out, the door answers 302 to Pocket ID.
   - {name: docs.nghodki.ai, group: web, url: "https://192.168.86.11/", headers: {Host: docs.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 1m, conditions: ["[STATUS] == 302"], alerts: [{type: ntfy}]}
+  # Plane (project/issue tracking, cluster/apps/plane), signed in by the front door. Signed out, the door answers 302.
+  - {name: plane.nghodki.ai, group: web, url: "https://192.168.86.11/", headers: {Host: plane.nghodki.ai}, client: {insecure: true, ignore-redirect: true}, interval: 1m, conditions: ["[STATUS] == 302"], alerts: [{type: ntfy}]}
   # The alerting stack's own routes through the front door (the phone uses Tailscale HTTPS to the Dell instead).
   - {name: ntfy.nghodki.ai, group: web, url: "https://192.168.86.11/v1/health", headers: {Host: ntfy.nghodki.ai}, client: {insecure: true}, interval: 1m, conditions: ["[STATUS] == 200", "[BODY].healthy == true"], alerts: [{type: ntfy}]}
   - {name: status.nghodki.ai, group: web, url: "https://192.168.86.11/health", headers: {Host: status.nghodki.ai}, client: {insecure: true}, <<: *web}
