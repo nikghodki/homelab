@@ -33,6 +33,11 @@ helm template plane plane-ce-<chart>.tgz --namespace plane -f overrides.yaml > r
 planeVersion: v1.5.2
 ingress:
   enabled: false            # the front door routes; see Caddyfile @plane
+  appHost: plane.nghodki.ai # drives WEB_URL and the CORS default - without it the chart renders
+                            # its plane.example.com placeholders and the UI hangs on the first page
+                            # (the API answers 200s the browser never sees)
+ssl:
+  externalTermination: true # the front door terminates TLS, so WEB_URL renders https://
 env:
   requireExplicitSecrets: true   # the chart would otherwise fall back to its PUBLISHED sample keys
   secret_key: "$(openssl rand -hex 25)"
@@ -49,7 +54,31 @@ postgres:
   storageClass: local-path
 redis:
   storageClass: local-path
+worker:
+  memoryLimit: 2000Mi       # the chart's 1000Mi is OOMKilled during Celery task preload (exit 137)
+  memoryRequest: 512Mi
+web:
+  nodeSelector: {nghodki.ai/role: gpu}
+api:
+  nodeSelector: {nghodki.ai/role: gpu}
+beatworker:
+  nodeSelector: {nghodki.ai/role: gpu}
+live:
+  nodeSelector: {nghodki.ai/role: gpu}
+space:
+  nodeSelector: {nghodki.ai/role: gpu}
+admin:
+  nodeSelector: {nghodki.ai/role: gpu}
 ```
+
+The seven deployments are pinned to the Sparks: the laptop agent (`omarchy`) proved unable to RECEIVE inbound
+pod traffic (2026-12-20 — space/admin landed there and the edge could not reach them; outbound from it worked).
+The four statefulsets are deliberately NOT pinned: their `local-path` PVCs are already bound to the nodes where
+they first scheduled (both Sparks), and moving a store means migrating its data.
+
+The chart's manifests carry no checksum annotations, so a `plane-app-vars` edit alone rolls nothing — after
+changing it, run `kubectl rollout restart deploy -n plane` (the pins above roll the deployments anyway, and
+the new pods pick the corrected config up with them).
 
 Post-process the render into `plane.yaml`:
 
