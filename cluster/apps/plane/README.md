@@ -129,6 +129,9 @@ credentials in their own statefulsets' env or via a fresh secret, then the URLs)
 `plane.nghodki.ai`, `session_check admins` (signed in at the door, then Plane's own login — Plane CE has no SSO,
 so expect both), routes mirroring the chart's ingress: `/`, `/static/` → web `.160:3000`; `/api`, `/auth` → api
 `.161:8000`; `/live/` → live `.162:3000`; `/spaces` → space `.163:3000`; `/god-mode` → admin `.164:3000`.
+The bare `/god-mode` and `/spaces` are 308-redirected to their trailing-slash forms first: upstream
+[makeplane/plane#9068](https://github.com/makeplane/plane/issues/9068) — the SPAs serve a shell but never
+render the route without the slash, and Plane's own links (the register button → `/god-mode`) omit it.
 WebSockets pass through Caddy's reverse_proxy untouched. Adding family access = the group argument in the
 Caddyfile (currently `admins` only) + the Pocket ID group membership.
 
