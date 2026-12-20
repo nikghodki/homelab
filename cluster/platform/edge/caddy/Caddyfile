@@ -214,6 +214,13 @@
 	@plane host plane.nghodki.ai
 	handle @plane {
 		route {
+			# Plane upstream #9068: the bare /god-mode and /spaces serve the SPA shell but
+			# React Router never renders the route (infinite spinner). The app's own links
+			# (e.g. the register button -> /god-mode) omit the slash, so normalize it here.
+			@bare_godmode path /god-mode
+			redir @bare_godmode /god-mode/ 308
+			@bare_spaces path /spaces
+			redir @bare_spaces /spaces/ 308
 			import session_check admins
 			handle /api* {
 				reverse_proxy 10.43.0.161:8000 {
