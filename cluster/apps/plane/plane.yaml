@@ -10,8 +10,12 @@
 # file), every image normalized to its registry and pinned to its multi-arch index digest,
 # imagePullPolicy Always -> IfNotPresent (a digest is immutable; Always would hammer the registries),
 # and the securityContext hardening (seccomp RuntimeDefault on every pod, allowPrivilegeEscalation
-# false on every container - the chart exposes no securityContext values; this is what satisfies
-# Trivy KSV-0118, verified with the scanner). KSV-0014 (read-only root) is a scoped, expiring
+# false on every container - this is what satisfies Trivy KSV-0118). Also applied as targeted edits
+# (all three are expressible in the README's overrides for the next full re-render): the front-door
+# URL fixes the chart leaves as plane.example.com placeholders when ingress is disabled
+# (CORS_ALLOWED_ORIGINS, WEB_URL), the worker memory raise (1000Mi OOMKills Celery preload), and
+# the nodeSelector pin of the seven deployments to role=gpu nodes (the laptop agent's inbound pod
+# traffic proved unreliable; the stores' local-path PVCs already pin them to the Sparks). KSV-0014 (read-only root) is a scoped, expiring
 # .trivyignore.yaml entry instead: the chart mounts no writable /tmp or socket dirs, so it
 # would break the stores' first sync - see the entry's reason and this directory's README.
 # Source: plane-ce/templates/service-account.yaml
@@ -50,8 +54,8 @@ data:
   MINIO_ENDPOINT_SSL: "0"
   API_KEY_RATE_LIMIT: "60/minute"
   ENABLE_DRF_SPECTACULAR: "0"
-  WEB_URL: "http://plane.example.com"
-  CORS_ALLOWED_ORIGINS: "http://plane.example.com,https://plane.example.com"
+  WEB_URL: "https://plane.nghodki.ai"
+  CORS_ALLOWED_ORIGINS: "http://plane.nghodki.ai,https://plane.nghodki.ai"
 
 ---
 # Source: plane-ce/templates/config-secrets/live-env.yaml
@@ -336,6 +340,8 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      nodeSelector:
+        nghodki.ai/role: gpu
 ---
 # Source: plane-ce/templates/workloads/api.deployment.yaml
 apiVersion: apps/v1
@@ -409,6 +415,8 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      nodeSelector:
+        nghodki.ai/role: gpu
 ---
 # Source: plane-ce/templates/workloads/beat-worker.deployment.yaml
 apiVersion: apps/v1
@@ -473,6 +481,8 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      nodeSelector:
+        nghodki.ai/role: gpu
 ---
 # Source: plane-ce/templates/workloads/live.deployment.yaml
 apiVersion: apps/v1
@@ -532,6 +542,8 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      nodeSelector:
+        nghodki.ai/role: gpu
 ---
 # Source: plane-ce/templates/workloads/space.deployment.yaml
 apiVersion: apps/v1
@@ -582,6 +594,8 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      nodeSelector:
+        nghodki.ai/role: gpu
 ---
 # Source: plane-ce/templates/workloads/web.deployment.yaml
 apiVersion: apps/v1
@@ -632,6 +646,8 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      nodeSelector:
+        nghodki.ai/role: gpu
 ---
 # Source: plane-ce/templates/workloads/worker.deployment.yaml
 apiVersion: apps/v1
@@ -672,10 +688,10 @@ spec:
         tty: true
         resources:
           requests:
-            memory: "50Mi"
+            memory: "512Mi"
             cpu: "50m"
           limits:
-            memory: "1000Mi"
+            memory: "2000Mi"
             cpu: "500m"
         command:
         - ./bin/docker-entrypoint-worker.sh
@@ -696,6 +712,8 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      nodeSelector:
+        nghodki.ai/role: gpu
 ---
 # Source: plane-ce/templates/workloads/minio.stateful.yaml
 apiVersion: apps/v1
