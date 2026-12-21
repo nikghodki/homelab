@@ -384,9 +384,10 @@ Raw sources, from the most direct:
 1. **Spend logs** (since 2026-11-16; `disable_spend_logs: false`): one row per request in `LiteLLM_SpendLogs`, shown on
    the admin UI's **Logs** page (`/spend/logs/ui`): key alias (`metadata.user_api_key_alias`), key hash (`api_key`),
    user, team, model, tokens, status and `requester_ip_address`. No prompts or replies
-   (`store_prompts_in_spend_logs: false`). LiteLLM's own cleanup job deletes rows older than 30 days
-   (`maximum_spend_logs_retention_period: 30d`, checked daily; free in 1.109, the job shows as
-   `spend_log_cleanup_job` in the proxy's start-up log), so Postgres doesn't grow without bound.
+   (`store_prompts_in_spend_logs: false`). LiteLLM's own cleanup job deletes rows older than 365 days
+   (`maximum_spend_logs_retention_period: 365d`, checked daily; free in 1.109, the job shows as
+   `spend_log_cleanup_job` in the proxy's start-up log), so Postgres doesn't grow without bound. It was 30d until
+   2026-12-21, when the retention was extended because the spend history is kept for cost accounting.
    From the shell (`$P`: the primary, above): `kubectl -n data exec $P -c postgres -- psql -U postgres -d litellm -c 'select "startTime", metadata->>$$user_api_key_alias$$, model, status, requester_ip_address from "LiteLLM_SpendLogs" order by "startTime" desc limit 20'`.
 2. **Phoenix**, project `litellm`, filter `metadata['user_api_key_alias'] == '<alias>'` (with prompts and replies).
 3. **The front door's access log** in Loki, label `service=edge-caddy` (client address, host, path, status).
