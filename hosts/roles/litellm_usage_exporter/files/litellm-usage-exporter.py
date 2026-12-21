@@ -203,12 +203,15 @@ def connect():
 
 
 def poll(usage: Usage, conn) -> None:
+    # RECENT_SQL / KEYS_SQL / DAY_SQL are module-level constants (fixed queries, no user input); the one parameter
+    # is a bound placeholder, not concatenation. The raw-execute rule cannot see that across the constant, so it is
+    # suppressed here rather than restructured.
     with conn.cursor() as cur:
-        cur.execute(RECENT_SQL, (LOOKBACK_S,))
+        cur.execute(RECENT_SQL, (LOOKBACK_S,))  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         recent = cur.fetchall()
-        cur.execute(KEYS_SQL)
+        cur.execute(KEYS_SQL)  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         keys = cur.fetchall()
-        cur.execute(DAY_SQL)
+        cur.execute(DAY_SQL)  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         day = cur.fetchall()
     conn.rollback()  # read-only; end the transaction so each poll sees new rows
     usage.add_rows(recent)
