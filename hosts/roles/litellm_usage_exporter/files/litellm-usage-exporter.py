@@ -41,18 +41,28 @@ BUCKETS = (0.25, 0.5, 1, 2.5, 5, 10, 20, 30, 60, 120, 300, 600)
 KEYS_SQL = ("select key_alias, case when token ~ '^[0-9a-f]{64}$' then left(token, 8) "
             "when coalesce(token, '') <> '' then 'nonhash' end "
             'from "LiteLLM_VerificationToken"')
-# startTime is UTC without a time zone (LiteLLM writes it so)
+# startTime is UTC without a time zone (LiteLLM writes it so). The dashboard shows times in Pacific (Grafana
+# GF_DATE_FORMATS_DEFAULT_TIMEZONE); these windows are relative ("last 24 h", "look-back"), so they are zone-neutral
+# and need no change — only the rendered clock is localised, by Grafana.
+# The "model" label is the model the request was actually served by, not the alias the caller used: callers call the
+# fleet default "default" (whose owner changes), but the dashboard and the cost calculations must name the real model.
+# LiteLLM records the served model in metadata.model_map_information[0].model_map_key (e.g.
+# "openai/qwen4-35b-a3b-mxfp8.basalt"). Fall back to the alias-derived `model_group` only when that is absent (a
+# request that failed before a model was chosen); the read-only role is not granted the `model` column, so it is not
+# used here.
+_SERVED = ("coalesce(nullif((regexp_match(metadata::text, '\"model_map_key\":\\s*\"([^\"]+)\"'))[1], ''), "
+           "nullif(model_group, ''))")
 RECENT_SQL = ("select request_id, metadata->>'user_api_key_alias', "
               "case when api_key ~ '^[0-9a-f]{64}$' then left(api_key, 8) "
               "when coalesce(api_key, '') <> '' then 'nonhash' end, "
-              "model_group, status, prompt_tokens, completion_tokens, request_duration_ms, "
+              + _SERVED + ", status, prompt_tokens, completion_tokens, request_duration_ms, "
               'extract(epoch from ("endTime" - "startTime")) * 1000, requester_ip_address '
               'from "LiteLLM_SpendLogs" '
               "where \"startTime\" > (now() at time zone 'utc') - make_interval(secs => %s)")
 DAY_SQL = ("select metadata->>'user_api_key_alias', "
            "case when api_key ~ '^[0-9a-f]{64}$' then left(api_key, 8) "
            "when coalesce(api_key, '') <> '' then 'nonhash' end, "
-           "model_group, status, requester_ip_address, count(*), "
+           + _SERVED + ", status, requester_ip_address, count(*), "
            "coalesce(sum(prompt_tokens), 0), coalesce(sum(completion_tokens), 0) "
            'from "LiteLLM_SpendLogs" '
            "where \"startTime\" > (now() at time zone 'utc') - interval '24 hours' group by 1, 2, 3, 4, 5")
@@ -193,12 +203,15 @@ def connect():
 
 
 def poll(usage: Usage, conn) -> None:
+    # RECENT_SQL / KEYS_SQL / DAY_SQL are module-level constants (fixed queries, no user input); the one parameter
+    # is a bound placeholder, not concatenation. The raw-execute rule cannot see that across the constant, so it is
+    # suppressed here rather than restructured.
     with conn.cursor() as cur:
-        cur.execute(RECENT_SQL, (LOOKBACK_S,))
+        cur.execute(RECENT_SQL, (LOOKBACK_S,))  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         recent = cur.fetchall()
-        cur.execute(KEYS_SQL)
+        cur.execute(KEYS_SQL)  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         keys = cur.fetchall()
-        cur.execute(DAY_SQL)
+        cur.execute(DAY_SQL)  # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
         day = cur.fetchall()
     conn.rollback()  # read-only; end the transaction so each poll sees new rows
     usage.add_rows(recent)

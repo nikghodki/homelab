@@ -136,6 +136,29 @@ backstop only; the rate limits are what bound a scanner). Since 2026-12-13 the f
 `default` (the fleet-default model DGXMM tracks; [decision 0012](../decisions/0012-default-model.md), updated):
 their keys are scoped to `default` plus whatever they still pin by name.
 
+**Cost per model (2026-12-21).** These are self-hosted models with no entry in LiteLLM's built-in cost map, so
+without a price every request was billed `$0` (5 billion tokens, `$0` total before this). DGXMM now carries each
+deployment's price and registers it into LiteLLM, which then computes a real spend:
+
+- A deployment's price lives on its `pricing` column (`{"input": <USD per million input tokens>, "output": …}`,
+  OpenRouter's units), set on the deployment's **LiteLLM** tab (`PATCH /api/deployments/{id}/pricing`) or the
+  LiteLLM page's model list. The LiteLLM sync folds it into the registered entry as
+  `model_info.input_cost_per_token` / `output_cost_per_token` (per token = per million / 1e6); LiteLLM's router
+  registers that under the deployment's id in its cost map and bills each request at it. A changed or cleared price
+  re-registers the entry once (add before remove); no price set means LiteLLM keeps billing 0.
+- Set the prices from [OpenRouter](https://openrouter.ai/models) (the rates there are per million tokens, the same
+  units DGXMM stores). The fleet default is `qwen4-35b-a3b-mxfp8.basalt` on dgx-2 (basalt); price it (and the other
+  live routes) on their deployment pages. The `default` *alias* is owned by whichever deployment holds it
+  ([decision 0012](../decisions/0012-default-model.md)); the price follows the deployment, not the alias.
+- The exporter's `model` label is now the **served** model (`metadata.model_map_information.model_map_key`), not the
+  alias the caller used: the dashboard and the cost calculations name the real model even when callers call
+  `default`. (The read-only role is not granted the `model` column, so the served model comes from `metadata`.)
+
+**Timezone.** LiteLLM writes spend-log timestamps in UTC (naive). Grafana renders every dashboard's clock and time
+axis in **Pacific** (`GF_DATE_FORMATS_DEFAULT_TIMEZONE: utc-07:00` in `hosts/stacks/observe/compose.yaml`, and the
+`model-api-callers` dashboard's `timezone`); the exporter's windows are relative ("last 24 h"), so they need no
+change — only the rendered clock is localised.
+
 | Alias | Models | Limits | Used by |
 |---|---|---|---|
 | `picoclaw-pi` | `default`, `qwen3.8-27b` | — | picoclaw on the Pi (`/etc/picoclaw/picoclaw.env`, `.security.yml` entry `dgx-qwen`); rotated 2026-11-15 |
@@ -326,7 +349,9 @@ It is fed by **`litellm-usage-exporter`** on dgx-1 (role `litellm_usage_exporter
   requester IP) and `"LiteLLM_VerificationToken"` (token hash, alias) only: no prompts, replies, other columns or
   tables (`litellm_usage_exporter_db_grants`). The SQL cuts each hash to its first 8 hex digits (`case when ~ '^[0-9a-f]{64}$'`;
   anything else, e.g. LiteLLM's own calls or the master key, becomes `(not a virtual key)`), so a full hash never
-  leaves Postgres. Password: `litellm_usage_db_password` in `secrets/observe.enc.yaml`, root-only file on dgx-1, given
+  leaves Postgres. The `model` label is the **served** model, taken from `metadata.model_map_information` (the
+  read-only role is not granted the `model` column), so the dashboard names the real model even when callers call
+  the `default` alias. Password: `litellm_usage_db_password` in `secrets/observe.enc.yaml`, root-only file on dgx-1, given
   to the service with `LoadCredential`; the role SQL goes to `psql` on stdin as `postgres` inside the primary
   (`k3s kubectl exec`; `/etc/litellm-usage-exporter/role.sql`, root 0600), rerun when it changes or when the role's
   column grants are missing (after a restore: no roles or privileges come with a dump).
