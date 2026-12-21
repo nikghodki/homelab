@@ -100,6 +100,10 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_SERVER_ROOT_URL: https://grafana.nghodki.ai
+      # Show every dashboard's clock and time axis in Pacific (the fleet's timezone), not UTC or the viewer's
+      # browser. LiteLLM writes spend-log timestamps in UTC; Grafana converts them for display with this zone.
+      GF_DATE_FORMATS_DEFAULT_TIMEZONE: utc-07:00
+      GF_USERS_DEFAULT_TIMEZONE: utc-07:00
       # Pocket ID; the local admin login stays as break-glass.
       GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
       GF_AUTH_GENERIC_OAUTH_NAME: Pocket ID

@@ -72,6 +72,17 @@ def test_sql_cuts_the_hash_and_reads_no_prompts():
         assert cut["api_key"] in sql and sql.replace(cut["api_key"], "").count(" api_key") == 0
 
 
+def test_model_label_is_the_served_model_not_the_alias():
+    """The dashboard names the model the request was served by (metadata.model_map_information.model_map_key), not
+    the alias the caller used ("default"): callers call the fleet default, whose owner changes, but the cost
+    calculations and the dashboard must show the real model. The read-only role is not granted the `model` column,
+    so the SQL must not select it."""
+    for sql in (ex.RECENT_SQL, ex.DAY_SQL):
+        assert "model_map_key" in sql, "served model must come from metadata.model_map_information"
+        assert "nullif(model," not in sql, "the `model` column is not granted to the read-only role"
+        assert "model_group" in sql, "fall back to the alias-derived group when no served model is recorded"
+
+
 def test_source_names_the_calling_host():
     assert ex.source("10.42.1.0") == "dgx-1" and ex.source("10.42.0.1") == "dgx-2"
     assert ex.source("10.42.2.0") == "jetson" and ex.source("10.42.3.0") == "dell"
