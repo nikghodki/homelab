@@ -48,11 +48,15 @@ jobs:
     name: Build, sign, attest (${{ matrix.image }})
     # Only main: the signing identity is the workflow at refs/heads/main, and nothing else may push images.
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    # Self-hosted runner on dgx-2 (arm64 Spark) only for deeprook-* images, which are arm64-only and need a
+    # build context staged from the separate private deeprook/deeprook repo. The runner has docker, rsync, a
+    # local clone of deeprook/deeprook (DEEPROOK_REPO) and a GHCR write token (GHCR_WRITE_TOKEN); it keeps
+    # the build off GitHub-hosted minutes (runbooks/build-sign.md). All other images keep ubuntu-24.04.
+    runs-on: ${{ startsWith(matrix.image, 'deeprook-') && 'self-hosted' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     permissions:
       contents: read
-      packages: write   # push to ghcr.io/nikghodki
+      packages: write   # push to ghcr.io/nikghodki (hosted jobs; self-hosted uses GHCR_WRITE_TOKEN)
       id-token: write   # cosign keyless (Fulcio certificate from the GitHub OIDC token)
     strategy:
       fail-fast: false
@@ -62,25 +66,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # DeepRook's images build from its own repo, deeprook/deeprook (private, a different org, so the
-      # default GITHUB_TOKEN cannot read it). Check it out shallowly only for the deeprook-* jobs using a
-      # read-only fine-grained PAT stored as the repo secret DEEPROOK_TOKEN; image-spec.sh stages the
-      # needed tree into a temp build context. (The default token only reads nikghodki/*.)
-      - name: Check out deeprook (deeprook-* only)
-        if: startsWith(matrix.image, 'deeprook-')
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: deeprook/deeprook
-          path: deeprook-src
-          fetch-depth: 1
-          persist-credentials: false
-          token: ${{ secrets.DEEPROOK_TOKEN }}
+      # DeepRook's images build on the self-hosted runner on dgx-2, which already has a local clone of
+      # deeprook/deeprook (the private repo in a different org that the default GITHUB_TOKEN cannot read).
+      # No checkout needed there: image-spec.sh stages from $DEEPROOK_REPO. Hosted jobs have no such clone.
       - name: Build spec
         id: spec
+        # DEEPROOK_REPO is set in the self-hosted runner's environment (path to its local deeprook/deeprook
+        # clone); hosted jobs never take the deeprook- branch, so an unset value there is harmless.
         env:
-          DEEPROOK_REPO: ${{ startsWith(matrix.image, 'deeprook-') && 'deeprook-src' || '' }}
+          DEEPROOK_REPO: ${{ startsWith(matrix.image, 'deeprook-') && env.DEEPROOK_REPO || '' }}
         run: .github/scripts/image-spec.sh "${{ matrix.image }}" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
       - name: Tools (buildx, cosign; pinned by SHA-256), QEMU for arm64, BuildKit builder
+        if: ${{ !startsWith(matrix.image, 'deeprook-') }}
         run: |
           mkdir -p "$HOME/.docker/cli-plugins" "$HOME/bin"
           curl -sSfL -o "$HOME/.docker/cli-plugins/docker-buildx" "$BUILDX_URL"
@@ -93,10 +90,26 @@ jobs:
           docker run --privileged --rm "$BINFMT_IMAGE" --install arm64
           docker buildx create --name homelab --driver docker-container --driver-opt "image=$BUILDKIT_IMAGE" --use
           docker buildx inspect --bootstrap | grep -E '^(Name|Driver|Platforms)'
+      # The self-hosted runner is already arm64 native (no QEMU); it pre-installs buildx + cosign (same
+      # SHA-256 pins) and a BuildKit builder named `homelab`. Just confirm they are present.
+      - name: Tools (self-hosted: verify pre-installed buildx/cosign)
+        if: startsWith(matrix.image, 'deeprook-')
+        run: |
+          docker buildx version
+          cosign version
+          docker buildx inspect homelab || docker buildx create --name homelab --driver docker-container --driver-opt "image=$BUILDKIT_IMAGE" --use
+      # GHCR push: hosted jobs use the workflow's GITHUB_TOKEN; the self-hosted runner has no such token,
+      # so it uses a GHCR write token (ghcr-credentials secret in the runner's env, set at install time).
       - name: Log in to GHCR
+        if: ${{ !startsWith(matrix.image, 'deeprook-') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Log in to GHCR (self-hosted)
+        if: startsWith(matrix.image, 'deeprook-')
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_WRITE_TOKEN }}
+        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u nikghodki --password-stdin
       - name: Build and push
         id: build
         env:
