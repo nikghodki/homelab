@@ -500,6 +500,28 @@
 		}
 	}
 
+	# DeepRook training portal (cluster/apps in deeprook repo, training-portal/): developer UI for launching
+	# and monitoring model training. Sign in at the door (admins); /api/* -> the API (fixed ClusterIP
+	# 10.43.0.165:8100), everything else -> the Next.js UI (10.43.0.166:3000). Same-origin /api/* needs no CORS.
+	@training host training.nghodki.ai
+	handle @training {
+		route {
+			import session_check admins
+			handle /api* {
+				reverse_proxy 10.43.0.165:8100 {
+					header_up X-Real-IP {remote_host}
+					header_up X-Forwarded-For {remote_host}
+					import strip_session_cookie
+				}
+			}
+			handle {
+				reverse_proxy 10.43.0.166:3000 {
+					import strip_session_cookie
+				}
+			}
+		}
+	}
+
 	# Anything else (the front door by IP, an unknown name): the model plane, as nginx-gateway's default server did.
 	handle {
 		import model_plane

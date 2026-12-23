@@ -71,6 +71,8 @@ on every node routes ClusterIPs for host and Docker traffic too, so nothing is p
 | 10.43.0.155:1411 | `console/pocket-id` | edge-caddy (`id.nghodki.ai`) |
 | 10.43.0.156:8000 | `deeprook/deeprook-api` | edge-caddy (`deeprook.nghodki.ai` /api*) |
 | 10.43.0.157:3000 | `deeprook/deeprook-ui` | edge-caddy (`deeprook.nghodki.ai`) |
+| 10.43.0.165:8100 | `training-portal/training-portal-api` | edge-caddy (`training.nghodki.ai` /api*) |
+| 10.43.0.166:3000 | `training-portal/training-portal-ui` | edge-caddy (`training.nghodki.ai`) |
 
 Pick the next free address here and add a row. If the pods behind one have a NetworkPolicy, allow the hosts
 (`argocd/extras/host-scrape-netpol.yaml`). The in-cluster Caddy uses these addresses too (Argo CD, edge-auth), never Service names: the front door must keep
