@@ -1,4 +1,7 @@
 # ghcr.io/nikghodki/* images must be signed by build-sign.yml on main (cosign keyless). Enforce.
+# Exception: the deeprook-api / deeprook-ui images are built on dgx-2 (no hosted runner can read the
+# private deeprook/deeprook source repo) and signed with a cosign key whose public half is embedded
+# below; the private key lives only on dgx-2 (~/.config/cosign/cosign.key, 0600). See runbooks/deeprook.md.
 # runbooks/kyverno.md, runbooks/build-sign.md, decision 0008.
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
@@ -43,6 +46,16 @@ spec:
           identities:
             - subjectRegExp: '^https://github\.com/nikghodki/homelab/\.github/workflows/build-sign\.yml@refs/heads/main$'
               issuer: https://token.actions.githubusercontent.com
+    # deeprook images only: built on dgx-2 and signed with the local cosign key (public half embedded
+    # here as cosign.key.data; private key only on dgx-2). Scoped by the validation expression below.
+    - name: deeprookkey
+      cosign:
+        key:
+          data: |
+            -----BEGIN PUBLIC KEY-----
+            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2MBN9ocztqFNJojhh9IqlIcMrgNu
+            QjxLweQeDZkKYRzPKcy+zwxr9Og5LRoZGA70Uc/Zr0CJ7L2P8o49uv3GxQ==
+            -----END PUBLIC KEY-----
   variables:
     # verifyImageSignatures returns 0 for an image outside matchImageReferences, so check only ours.
     - name: ours
@@ -51,9 +64,21 @@ spec:
           + ('initContainers' in images ? images.initContainers : [])
           + ('ephemeralContainers' in images ? images.ephemeralContainers : []))
         .filter(i, i.startsWith('ghcr.io/nikghodki/'))
+    # deeprook images are built on dgx-2 and signed with the local cosign key, not the keyless workflow.
+    - name: deeprook
+      expression: >-
+        variables.ours.filter(i, i.startsWith('ghcr.io/nikghodki/deeprook-'))
+    - name: others
+      expression: >-
+        variables.ours.filter(i, !i.startsWith('ghcr.io/nikghodki/deeprook-'))
   validations:
     - expression: >-
-        variables.ours.all(i, verifyImageSignatures(i, [attestors.buildsign]) > 0)
+        variables.others.all(i, verifyImageSignatures(i, [attestors.buildsign]) > 0)
       messageExpression: >-
         'ghcr.io/nikghodki images must be signed by build-sign.yml on main (runbooks/build-sign.md): '
-        + variables.ours.join(', ')
+        + variables.others.join(', ')
+    - expression: >-
+        variables.deeprook.all(i, verifyImageSignatures(i, [attestors.deeprookkey]) > 0)
+      messageExpression: >-
+        'ghcr.io/nikghodki/deeprook-* images must be signed with the dgx-2 cosign key (runbooks/deeprook.md): '
+        + variables.deeprook.join(', ')
