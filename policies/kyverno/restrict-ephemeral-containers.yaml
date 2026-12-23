@@ -31,10 +31,12 @@ spec:
     # Plane (cluster/apps/plane) added artifacts.plane.so/makeplane/ (a pull-through mirror of the makeplane/*
     # Docker Hub repos), docker.io/pgsty/ (the chart's MinIO replacement) and its bundled stores (valkey,
     # postgres, rabbitmq, busybox). Keep this list identical to restrict-registries.yaml (CI checks).
+    # dgx-2 local registry (192.168.86.36:5001): deeprook images built on the box.
     - name: allowed
       expression: >-
         [
           'ghcr.io/nikghodki/',
+          '192.168.86.36:5001/',
           'docker.io/rancher/',
           'quay.io/argoproj/',
           'ecr-public.aws.com/docker/library/redis:',
