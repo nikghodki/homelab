@@ -1,4 +1,4 @@
-# kube-state-metrics v2.20.0: pod/deployment/daemonset/node readiness for vmalert (hosts/stacks/observe), scraped by
+# kube-state-metrics v2.21.0: pod/deployment/daemonset/node readiness for vmalert (hosts/stacks/observe), scraped by
 # VictoriaMetrics on dgx-2 at the fixed ClusterIP 10.43.0.120:8080 (cluster/README.md). Only the resources the
 # alerts need, so it stays small.
 apiVersion: apps/v1
@@ -25,7 +25,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: kube-state-metrics
-          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0@sha256:f087de8d12aa88c73469aaec9e72371c299bab95ee662144ba7a31ce848b0b47
           args:
             - --resources=daemonsets,deployments,nodes,pods,statefulsets,replicasets
             - --port=8080
