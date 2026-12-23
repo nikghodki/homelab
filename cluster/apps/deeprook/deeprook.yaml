@@ -97,7 +97,7 @@ spec:
             limits: {cpu: "2", memory: 4Gi}
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: false
+            readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           startupProbe:
             httpGet: {path: /api/v1/health/ping, port: http}
@@ -163,7 +163,7 @@ spec:
             limits: {cpu: "1", memory: 1Gi}
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: false
+            readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           startupProbe:
             httpGet: {path: /, port: http}
