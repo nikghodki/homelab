@@ -9,7 +9,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 # curl for healthcheck; git for any runtime VCS reads. No GPU: the player simulator is optional and not
 # preloaded (SIMULATOR_PRELOAD=false); chat uses LiteLLM over HTTP.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl git ca-certificates \
+    && apt-get install -y --no-install-recommends curl git ca-certificates stockfish \
     && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir --upgrade pip uv
 WORKDIR /app
