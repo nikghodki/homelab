@@ -44,6 +44,33 @@ case "$name" in
     if [ -n "$upstream" ] && [ -n "$rev" ]; then tag="$upstream-askme.$rev"; fi
     platforms=linux/arm64
     ;;
+  deeprook-api)
+    # DeepRook FastAPI backend (runbooks/deeprook.md). The build context is a staging dir: the deeprook repo
+    # tree (api/, utils/, agents/, pyproject) plus this Dockerfile and the seed DBs. The repo lives outside
+    # homelab, so CI checks it out shallowly (see build-sign.yml) and stages it here; tag = pyproject version.
+    : "${DEEPROOK_REPO:?DEEPROOK_REPO must be set for deeprook-api (checked out by build-sign.yml)}"
+    context=$(mktemp -d); file="$context/Dockerfile"
+    cp cluster/apps/deeprook/api/Dockerfile "$context/Dockerfile"
+    cp cluster/apps/deeprook/api/.dockerignore "$context/.dockerignore" 2>/dev/null || true
+    rsync -a --delete --exclude '.git' --exclude '.venv' --exclude 'node_modules' --exclude 'deeprook-v2' \
+      --exclude 'checkpoints*' --exclude 'logs' --exclude '.rook' --exclude 'documents' \
+      --exclude 'ui' --exclude 'tests' --exclude '*.db' --exclude '*.db-shm' --exclude '*.db-wal' \
+      "$DEEPROOK_REPO/" "$context/"
+    cp -a cluster/apps/deeprook/api/seed "$context/seed"
+    tag=$(sed -n -E 's/^version = "([^"]+)"/\1/p' "$context/pyproject.toml" | head -1)
+    platforms=linux/arm64
+    ;;
+  deeprook-ui)
+    # DeepRook Next.js UI (runbooks/deeprook.md): the ui/ tree staged from the deeprook repo; tag = package.json.
+    : "${DEEPROOK_REPO:?DEEPROOK_REPO must be set for deeprook-ui (checked out by build-sign.yml)}"
+    context=$(mktemp -d); file="$context/Dockerfile"
+    cp cluster/apps/deeprook/ui/Dockerfile "$context/Dockerfile"
+    cp cluster/apps/deeprook/ui/.dockerignore "$context/.dockerignore" 2>/dev/null || true
+    rsync -a --delete --exclude '.git' --exclude 'node_modules' --exclude '.next' --exclude 'out' \
+      "$DEEPROOK_REPO/ui/" "$context/"
+    tag=$(sed -n -E 's/^  "version": *"([^"]+)".*$/\1/p' "$context/package.json" | head -1)
+    platforms=linux/arm64
+    ;;
   *) echo "unknown image: $name" >&2; exit 1 ;;
 esac
 if [ -z "$tag" ]; then echo "no tag found for $name" >&2; exit 1; fi
