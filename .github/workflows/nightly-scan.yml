@@ -44,7 +44,14 @@ jobs:
           # that actually run). Not robots/: the Isaac Lab base is too big for a hosted runner. Not
           # check-kubernetes.sh either: its ghcr.io/nikghodki/app:1@sha256:000… reference is a Kyverno policy-test
           # fixture that is never pulled, and scanning it fails as a "scan error" (2026-12-14 nightly repair).
-          grep -rhoE '[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}' --exclude=check-kubernetes.sh .github cluster hosts 2>/dev/null | sort -u > reports/images.txt || true
+          # The grep cannot represent a host:port registry, so a LAN registry (deeprook's 192.168.86.36:5001)
+          # surfaces as a bare "5001/…" that Trivy then looks up on Docker Hub (UNAUTHORIZED) — and a hosted
+          # runner cannot reach the LAN registry anyway, so drop port-only matches (2026-12-23 nightly repair).
+          # artifacts.plane.so is a pull-through mirror of Docker Hub's makeplane/* with identical index digests
+          # (cluster/apps/plane/README.md) but rate-limits anonymous manifest reads hard (TOOMANYREQUESTS on every
+          # run since the Plane deploy), so scan the Hub form of the same digests instead.
+          grep -rhoE '[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}' --exclude=check-kubernetes.sh .github cluster hosts 2>/dev/null \
+            | sort -u | grep -vE '^[0-9]+/' | sed -E 's|^artifacts\.plane\.so/makeplane/|docker.io/makeplane/|' > reports/images.txt || true
           trivy() { docker run --rm -v "$RUNNER_TEMP/trivy-cache:/cache" -v "$PWD:/src:ro" "$TRIVY_IMAGE" "$@"; }
           # one vulnerability DB download for all images (each scan used to fetch its own)
           trivy image --cache-dir /cache --download-db-only --no-progress
@@ -57,9 +64,17 @@ jobs:
             # false positives); our own secrets are gitleaks + TruffleHog. Accepted ones: .trivyignore.yaml.
             st=0
             rep="reports/$(echo "$img" | tr '/:@' '___').txt"
-            trivy image --cache-dir /cache --skip-db-update --scanners vuln --severity CRITICAL --exit-code 5 \
-              --ignorefile /src/.trivyignore.yaml --no-progress --quiet \
-              "$img" > "$rep" 2>&1 || st=$?
+            # One retry after a pause: registry rate limits (429/TOOMANYREQUESTS from shared runner IPs) are
+            # transient, but a genuine scan error must still fail the run — so only 0 (clean) and 5 (CRITICAL
+            # findings) stop the loop; anything else is retried once, then reported as a scan error below.
+            for attempt in 1 2; do
+              st=0
+              trivy image --cache-dir /cache --skip-db-update --scanners vuln --severity CRITICAL --exit-code 5 \
+                --ignorefile /src/.trivyignore.yaml --no-progress --quiet \
+                "$img" > "$rep" 2>&1 || st=$?
+              if [ "$st" = 0 ] || [ "$st" = 5 ]; then break; fi
+              if [ "$attempt" = 1 ]; then sleep 30; fi
+            done
             # An arm64-only image (the open-webui Ask Me overlay: built for the dgx-1 node, upstream base ~2 GB per
             # platform) has no amd64 child for trivy to default to; rescan it with the platform made explicit
             # instead of failing as a "scan error" (2026-12-14 nightly repair).
