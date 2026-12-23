@@ -50,7 +50,7 @@ spec:
         # Seed the PVC with the sample databases from the image on first start; never overwrite an
         # existing volume (the operational DB grows with sessions).
         - name: seed-data
-          image: ghcr.io/nikghodki/deeprook-api:0.1.0
+          image: 192.168.86.36:5001/deeprook-api:0.1.0@sha256:468295a0feb3bf6fa1b5253865dd4b5a283656a73437cf4aa2eb69485fcc51fa
           command:
             - sh
             - -c
@@ -76,7 +76,7 @@ spec:
             - {name: data, mountPath: /data}
       containers:
         - name: deeprook-api
-          image: ghcr.io/nikghodki/deeprook-api:0.1.0
+          image: 192.168.86.36:5001/deeprook-api:0.1.0@sha256:468295a0feb3bf6fa1b5253865dd4b5a283656a73437cf4aa2eb69485fcc51fa
           env:
             - {name: HOST, value: "0.0.0.0"}
             - {name: PORT, value: "8000"}
@@ -155,7 +155,7 @@ spec:
       terminationGracePeriodSeconds: 20
       containers:
         - name: deeprook-ui
-          image: ghcr.io/nikghodki/deeprook-ui:0.1.0
+          image: 192.168.86.36:5001/deeprook-ui:0.1.0@sha256:e4175b00b9433157e73c47fa539497a9da355183d27a948237125f3d275fd4c5
           ports:
             - {name: http, containerPort: 3000}
           resources:
