@@ -33,15 +33,19 @@ FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae14004
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN corepack enable && corepack prepare pnpm@9 --activate
+# Pin pnpm in package.json (packageManager field) so corepack uses the cached
+# copy instead of fetching the latest version at runtime (the pod's NetworkPolicy
+# allows only DNS egress, so a runtime fetch would fail and crash-loop).
+RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --prod --frozen-lockfile
 COPY --from=build /app/.next ./.next
 # The app has no public/ directory; create an empty one so Next can serve static assets.
 RUN mkdir -p public
 COPY --from=build /app/next.config.js ./next.config.js
+COPY --from=build /app/node_modules ./node_modules
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD node -e "require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode < 400 ? 0 : 1)).on('error', () => process.exit(1))"
-CMD ["pnpm", "start", "-p", "3000"]
+CMD ["node_modules/.bin/next", "start", "-p", "3000"]
