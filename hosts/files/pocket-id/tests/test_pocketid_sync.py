@@ -68,7 +68,12 @@ def test_first_run_creates_everything(stored):
     assert api.users["nikghodki"]["isAdmin"] is True
     assert api.user_groups["u-nikghodki"] == ["g-admins"]
     assert set(api.clients) == {c["id"] for c in REAL_SPEC["clients"]}
-    assert all(v == ["g-admins"] for v in api.client_groups.values())
+    # Every client is restricted to the groups its spec entry names — not to `admins` specifically: `webui` (Ask Me)
+    # is deliberately open to family as well.
+    by_id = {c["id"]: c for c in REAL_SPEC["clients"]}
+    group_id = {g: f"g-{g}" for g in api.groups}
+    for cid, groups in api.client_groups.items():
+        assert groups == sorted(group_id[g] for g in by_id[cid]["groups"]), cid
     assert all(c["isGroupRestricted"] is True for c in api.clients.values())
     assert set(stored) == {f"oidc_{c['id']}_secret" for c in REAL_SPEC["clients"]}
 
