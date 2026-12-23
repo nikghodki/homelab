@@ -2,8 +2,8 @@
 # node and are allowed by it. Host traffic through a ClusterIP is masqueraded to the node's cni0 (10.42.N.1) or flannel
 # (10.42.N.0) address, which no pod has: 10.42.0.0/31 is dgx-2, 10.42.1.0/31 dgx-1.
 #
-# LiteLLM in: the front door's Caddy, Open WebUI, the ops agent, and host processes on the Sparks (DGXMM's route sync
-# in Docker on dgx-1, the old loopback callers through the transition relay).
+# LiteLLM in: the front door's Caddy, Open WebUI, DeepRook, the ops agent, and host processes on the Sparks
+# (DGXMM's route sync in Docker on dgx-1, the old loopback callers through the transition relay).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -22,6 +22,10 @@ spec:
             matchLabels: {kubernetes.io/metadata.name: open-webui}
           podSelector:
             matchLabels: {app.kubernetes.io/name: open-webui}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: deeprook}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: deeprook-api}
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: ops}
           podSelector:
