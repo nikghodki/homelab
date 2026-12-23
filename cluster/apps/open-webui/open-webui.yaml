@@ -211,8 +211,10 @@ spec:
     # Pocket ID for the OIDC sign-in (client `webui`). id.nghodki.ai resolves through edge-dns to the edge VIP, which
     # is inside 192.168.0.0/16 and so is excluded by the internet rule below: without this the pod cannot reach the
     # discovery document, the token endpoint or the JWKS, and sign-in fails.
+    # DIAGNOSTIC — temporarily the whole /24, not just the VIP's /32: kube-router rejects the /32 even though the
+    # rule is applied, and this tells us whether it is the /32 inside an excepted range or the kube-vip binding.
     - to:
-        - ipBlock: {cidr: 192.168.86.11/32}
+        - ipBlock: {cidr: 192.168.86.0/24}
       ports:
         - {port: 443, protocol: TCP}
     - to:
