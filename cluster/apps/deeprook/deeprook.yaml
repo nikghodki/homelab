@@ -50,7 +50,7 @@ spec:
         # Seed the PVC with the sample databases from the image on first start; never overwrite an
         # existing volume (the operational DB grows with sessions).
         - name: seed-data
-          image: 192.168.86.36:5001/deeprook-api:0.1.0@sha256:468295a0feb3bf6fa1b5253865dd4b5a283656a73437cf4aa2eb69485fcc51fa
+          image: 192.168.86.36:5001/deeprook-api:0.1.0@sha256:3c3e9667bce9fb07ef1fc69c0eafcc9c0e8873a0da1cbcd10fea9aa2a9abb523
           command:
             - sh
             - -c
@@ -76,7 +76,7 @@ spec:
             - {name: data, mountPath: /data}
       containers:
         - name: deeprook-api
-          image: 192.168.86.36:5001/deeprook-api:0.1.0@sha256:468295a0feb3bf6fa1b5253865dd4b5a283656a73437cf4aa2eb69485fcc51fa
+          image: 192.168.86.36:5001/deeprook-api:0.1.0@sha256:3c3e9667bce9fb07ef1fc69c0eafcc9c0e8873a0da1cbcd10fea9aa2a9abb523
           env:
             - {name: HOST, value: "0.0.0.0"}
             - {name: PORT, value: "8000"}
