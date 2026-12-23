@@ -7,7 +7,7 @@
 # Keep this file aligned with Isaac Sim tools/docker/web-viewer/Dockerfile.
 # FROM lines must stay on nvcr.io. Do not add apt/pip/npm packages, Docker Hub
 # images, or extra NodeSource/npm registries beyond that product Dockerfile.
-FROM nvcr.io/nvidia/base/ubuntu:noble-20251013 AS builder
+FROM nvcr.io/nvidia/base/ubuntu:noble-20251013@sha256:43fa5063e80fbbc533892af3ccca190868ce48db5a8928b19d7815c40436af8e AS builder
 
 WORKDIR /app
 
@@ -69,7 +69,7 @@ RUN npm install --ignore-scripts
 RUN npm run build
 
 # Production stage
-FROM nvcr.io/nvidia/base/ubuntu:noble-20251013
+FROM nvcr.io/nvidia/base/ubuntu:noble-20251013@sha256:43fa5063e80fbbc533892af3ccca190868ce48db5a8928b19d7815c40436af8e
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         curl ca-certificates \
