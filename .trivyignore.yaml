@@ -436,3 +436,65 @@ vulnerabilities:
     purls: [pkg:deb/ubuntu/linux-libc-dev@6.8.0-151.151]
     expired_at: 2027-01-12
     statement: *kernel-headers
+  # ---- added 2026-12-23 (nightly run 51415793641): each was re-checked without the ignorefile against the
+  # ---- pinned image; the finding is real and no newer release of the image carries the fix yet
+  - id: CVE-2026-145924
+    purls: [pkg:deb/ubuntu/linux-libc-dev@6.8.0-151.151]
+    expired_at: 2027-01-22
+    statement: *kernel-headers
+  - id: CVE-2026-146177
+    purls: [pkg:deb/ubuntu/linux-libc-dev@6.8.0-151.151]
+    expired_at: 2027-01-22
+    statement: *kernel-headers
+  # orjson heap buffer overflow during JSON serialization; no fixed version in Trivy and no orjson release past
+  # 3.13.0 (re-checked 2026-12-23). Bundled by the newest phoenix, litellm, Home Assistant, both open-webui
+  # images and isaac-sim. All LAN/tailnet only behind the front door. Drop when orjson ships the fix and the
+  # images rebuild with it
+  - id: CVE-2026-120506
+    purls:
+      - pkg:pypi/orjson@3.13.0
+      - pkg:pypi/orjson@3.12.0
+      - pkg:pypi/orjson@3.11.9
+    expired_at: 2027-01-22
+    statement: >-
+      orjson heap buffer overflow, no fixed version in Trivy and no orjson release past 3.13.0 (re-checked
+      2026-12-23). Bundled by the newest phoenix, litellm, Home Assistant, both open-webui images and
+      isaac-sim. All LAN/tailnet only behind the front door. Drop when orjson ships the fix and the images
+      rebuild with it
+  # glib integer underflow in gio/gdbusintrospection.c; fixed in 2.88.4-r1 but Home Assistant 2026.12.2 and
+  # 2026.12.3 (latest, re-checked 2026-12-23) still ship 2.88.1-r1. LAN/tailnet only behind the front door
+  - id: CVE-2026-58016
+    purls: [pkg:apk/alpine/glib@2.88.1-r1]
+    expired_at: 2027-01-22
+    statement: >-
+      glib integer underflow, fixed in 2.88.4-r1 but Home Assistant 2026.12.2 and 2026.12.3 (latest,
+      re-checked 2026-12-23) still ship 2.88.1-r1. LAN/tailnet only behind the front door. Drop when an HA
+      release rebuilds with the fixed glib
+  # vite remote code execution; fixed in vite 8.2.5+. Plane's preview branch is already on 8.2.6 but the
+  # latest release v1.5.3 (re-checked 2026-12-23) still ships 8.2.4 in plane-live and plane-space. Behind the
+  # front door. Drop on the next Plane release
+  - id: CVE-2026-140097
+    purls: [pkg:npm/vite@8.2.4]
+    expired_at: 2027-01-22
+    statement: >-
+      vite remote code execution, fixed in vite 8.2.5+. Plane's preview branch is already on 8.2.6 but the
+      latest release v1.5.3 (re-checked 2026-12-23) still ships 8.2.4 in plane-live and plane-space. Behind
+      the front door. Drop on the next Plane release
+  # xiaozhi-esp32-server (Jetson, hosts/stacks/kips): torch 2.2.2, fixed in 2.6.0, but the upstream
+  # server_latest digest (re-checked 2026-12-23) still pins it. LAN/tailnet only. Drop when upstream rebuilds
+  - id: CVE-2025-32434
+    purls: [pkg:pypi/torch@2.2.2]
+    expired_at: 2027-01-22
+    statement: >-
+      torch insecure deserialization, fixed in 2.6.0, but the upstream xiaozhi-esp32-server server_latest
+      digest (re-checked 2026-12-23) still pins torch 2.2.2. Jetson, LAN/tailnet only. Drop when upstream
+      rebuilds the image
+  # xiaozhi-esp32-server: Debian libbrotli1 1.1.0-2+b7, fixed in 1.1.0-2+deb13u1; the upstream server_latest
+  # digest (re-checked 2026-12-23) still ships the old package. Jetson, LAN/tailnet only
+  - id: CVE-2026-111497
+    purls: [pkg:deb/debian/libbrotli1@1.1.0-2+b7]
+    expired_at: 2027-01-22
+    statement: >-
+      libbrotli1, fixed in Debian 1.1.0-2+deb13u1, but the upstream xiaozhi-esp32-server server_latest digest
+      (re-checked 2026-12-23) still ships 1.1.0-2+b7. Jetson, LAN/tailnet only. Drop when upstream rebuilds
+      the image
