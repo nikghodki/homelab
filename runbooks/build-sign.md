@@ -33,6 +33,19 @@ the arm64 half would run under QEMU, and the push alone would take most of a run
 build on the Sparks until the self-hosted runner on dgx-2 (P4.8) exists; then add it to the matrix with
 `runs-on: [self-hosted, ...]` (the signing identity is the workflow, not the runner, so the policy doesn't change).
 
+## DeepRook images (self-hosted runner)
+
+`deeprook-api` and `deeprook-ui` build on a **self-hosted runner on dgx-2** (an arm64 Spark), not a
+GitHub-hosted runner. Reasons: the source repo `deeprook/deeprook` is private under a different org (the
+default `GITHUB_TOKEN` cannot read it), the images are arm64-only, and the build needs a local clone.
+
+The runner (installed once on dgx-2, see `hosts/`) must have: Docker + buildx, `rsync`, a clone of
+`deeprook/deeprook` at `$DEEPROOK_REPO`, `buildx` and `cosign` pre-installed (same SHA-256 pins as the
+workflow), a BuildKit builder named `homelab`, and the `GHCR_WRITE_TOKEN` secret (a GHCR write token for
+`nikghodki`, set as a runner env var) for `docker login ghcr.io`. The workflow's `runs-on` is
+`self-hosted` only for `deeprook-*` matrix entries; the signing identity is the workflow at
+`refs/heads/main`, unchanged, so Kyverno's `verify-images` admits the images the same way.
+
 ## Add an image
 
 1. Add a `case` branch to `.github/scripts/image-spec.sh`: `context`, `file`, and a `tag` read from wherever the
