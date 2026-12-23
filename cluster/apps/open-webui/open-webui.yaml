@@ -34,6 +34,13 @@ spec:
     spec:
       serviceAccountName: open-webui
       automountServiceAccountToken: false
+      # Pocket ID's name resolves through edge-dns to the front door's VIP (192.168.86.11), which a pod on this node
+      # cannot use: the VIP is a local address, so the connection is delivered locally and the host RSTs it (Caddy is
+      # in a pod). Point the name at the front door's Service instead — same Caddy, same certificate, same issuer.
+      # The fixed ClusterIP is this repo's usual way of naming a Service without cluster DNS (cluster/README.md).
+      hostAliases:
+        - ip: "10.43.164.192"          # edge/edge-caddy-tailnet, ports 80 and 443
+          hostnames: ["id.nghodki.ai"]
       # The data volume is on dgx-1's disk (local-path).
       nodeSelector: {kubernetes.io/hostname: dgx-1}
       securityContext:
@@ -208,13 +215,17 @@ spec:
         - ipBlock: {cidr: 192.168.86.211/32}
       ports:
         - {port: 8642, protocol: TCP}
-    # Pocket ID for the OIDC sign-in (client `webui`). id.nghodki.ai resolves through edge-dns to the edge VIP, which
-    # is inside 192.168.0.0/16 and so is excluded by the internet rule below: without this the pod cannot reach the
-    # discovery document, the token endpoint or the JWKS, and sign-in fails.
-    # DIAGNOSTIC — temporarily the whole /24, not just the VIP's /32: kube-router rejects the /32 even though the
-    # rule is applied, and this tells us whether it is the /32 inside an excepted range or the kube-vip binding.
+    # Pocket ID for the OIDC sign-in (client `webui`). NOT the front door's VIP: 192.168.86.11 is a local address on
+    # the node (`ip route get` answers "local ... dev lo"), so a pod's connection to it is delivered locally instead of
+    # being service-DNAT'd, and the host answers with a RST because Caddy runs in a pod, not on the host. Reach the
+    # front door through its Service instead — hostAliases above points id.nghodki.ai at the edge-caddy ClusterIP, so
+    # the name, the certificate and the issuer in the token all stay the same. kube-proxy rewrites the destination to
+    # an edge-caddy pod before the policy check, so this matches those pods rather than an address.
     - to:
-        - ipBlock: {cidr: 192.168.86.0/24}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: edge}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: edge-caddy}
       ports:
         - {port: 443, protocol: TCP}
     - to:
