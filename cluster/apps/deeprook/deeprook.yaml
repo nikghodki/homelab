@@ -62,6 +62,8 @@ spec:
               else
                 echo "/data/twic_database.db present, leaving as-is"
               fi
+              # Writable dirs for the read-only-root API: agent workspace + tool cache.
+              mkdir -p /data/agent-workspace /data/tool-cache
               chown -R 10001:0 /data 2>/dev/null || true
           resources:
             requests: {cpu: 10m, memory: 16Mi}
@@ -87,6 +89,14 @@ spec:
             - {name: DGX_BASE_URL, value: "http://10.43.0.150:4000/v1"}
             - {name: LLM_MODEL, value: "default"}
             - {name: CONTEXTOS_ENABLED, value: "false"}
+            # Read-only root FS: point every write path at a writable mount. The agent
+            # workspace (files/, memories/, logs/) and the tool cache both need writable
+            # storage; /data is the PVC, /tmp an emptyDir.
+            - {name: AGENT_WORKSPACE_DIR, value: "/data/agent-workspace"}
+            - {name: DEEPROOK_CACHE_DIR, value: "/data/tool-cache"}
+            - {name: PYTHONPYCACHEPREFIX, value: "/tmp/pycache"}
+            - {name: HOME, value: "/tmp"}
+            - {name: TMPDIR, value: "/tmp"}
             - name: AUTH_SECRET
               valueFrom: {secretKeyRef: {name: deeprook, key: AUTH_SECRET}}
             - name: KEY_ENCRYPTION_SECRET
@@ -100,7 +110,7 @@ spec:
             limits: {cpu: "2", memory: 4Gi}
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: false
+            readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           startupProbe:
             httpGet: {path: /api/v1/health, port: http}
