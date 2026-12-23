@@ -85,7 +85,9 @@ spec:
             - {name: OPERATIONAL_DATABASE_URI, value: "sqlite:////data/operational.db"}
             - {name: CORS_ORIGINS, value: "https://deeprook.nghodki.ai"}
             # LiteLLM in k3s by fixed ClusterIP (no cluster DNS on the door's path).
+            # Agents read LLM_MODEL / OPENAI_API_BASE_URL via agents/llm.make_llm.
             - {name: OPENAI_API_BASE_URL, value: "http://10.43.0.150:4000/v1"}
+            - {name: LLM_MODEL, value: "default"}
             - name: OPENAI_API_KEY
               valueFrom: {secretKeyRef: {name: deeprook, key: OPENAI_API_KEY}}
             - {name: SIMULATOR_PRELOAD, value: "false"}
