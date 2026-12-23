@@ -884,7 +884,7 @@ spec:
     spec:
       containers:
       - image: 
-          docker.io/library/rabbitmq:3.13.6-management-alpine@sha256:611107e29cce05c2acd968325d5dcbde7e2fee404970f1ead75fdb22be2821b3
+          docker.io/library/rabbitmq:4.2-management-alpine@sha256:3c183621981f7b5535650833a7bb7abf79fcce7dec753bf31ff7d1d221fce2c2
         imagePullPolicy: "IfNotPresent"
         name: plane-rabbitmq
         stdin: true
