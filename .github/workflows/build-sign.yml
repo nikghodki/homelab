@@ -50,13 +50,13 @@ jobs:
     if: github.ref == 'refs/heads/main'
     # Self-hosted runner on dgx-2 (arm64 Spark) only for deeprook-* images, which are arm64-only and need a
     # build context staged from the separate private deeprook/deeprook repo. The runner has docker, rsync, a
-    # local clone of deeprook/deeprook (DEEPROOK_REPO) and a GHCR write token (GHCR_WRITE_TOKEN); it keeps
-    # the build off GitHub-hosted minutes (runbooks/build-sign.md). All other images keep ubuntu-24.04.
+    # local clone of deeprook/deeprook (DEEPROOK_REPO, rsynced from the Mac); it keeps the build off
+    # GitHub-hosted minutes (runbooks/build-sign.md). All other images keep ubuntu-24.04.
     runs-on: ${{ startsWith(matrix.image, 'deeprook-') && 'self-hosted' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     permissions:
       contents: read
-      packages: write   # push to ghcr.io/nikghodki (hosted jobs; self-hosted uses GHCR_WRITE_TOKEN)
+      packages: write   # push to ghcr.io/nikghodki (hosted and self-hosted runners alike)
       id-token: write   # cosign keyless (Fulcio certificate from the GitHub OIDC token)
     strategy:
       fail-fast: false
@@ -98,18 +98,12 @@ jobs:
           docker buildx version
           cosign version
           docker buildx inspect homelab || docker buildx create --name homelab --driver docker-container --driver-opt "image=$BUILDKIT_IMAGE" --use
-      # GHCR push: hosted jobs use the workflow's GITHUB_TOKEN; the self-hosted runner has no such token,
-      # so it uses a GHCR write token (ghcr-credentials secret in the runner's env, set at install time).
+      # GHCR push: both hosted and self-hosted runners get a GITHUB_TOKEN with `packages: write`, which
+      # pushes to ghcr.io/nikghodki/* (the workflow's repository owner). No separate GHCR token needed.
       - name: Log in to GHCR
-        if: ${{ !startsWith(matrix.image, 'deeprook-') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-      - name: Log in to GHCR (self-hosted)
-        if: startsWith(matrix.image, 'deeprook-')
-        env:
-          GHCR_TOKEN: ${{ secrets.GHCR_WRITE_TOKEN }}
-        run: echo "$GHCR_TOKEN" | docker login ghcr.io -u nikghodki --password-stdin
       - name: Build and push
         id: build
         env:

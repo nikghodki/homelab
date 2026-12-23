@@ -40,11 +40,12 @@ GitHub-hosted runner. Reasons: the source repo `deeprook/deeprook` is private un
 default `GITHUB_TOKEN` cannot read it), the images are arm64-only, and the build needs a local clone.
 
 The runner (installed once on dgx-2, see `hosts/`) must have: Docker + buildx, `rsync`, a clone of
-`deeprook/deeprook` at `$DEEPROOK_REPO`, `buildx` and `cosign` pre-installed (same SHA-256 pins as the
-workflow), a BuildKit builder named `homelab`, and the `GHCR_WRITE_TOKEN` secret (a GHCR write token for
-`nikghodki`, set as a runner env var) for `docker login ghcr.io`. The workflow's `runs-on` is
-`self-hosted` only for `deeprook-*` matrix entries; the signing identity is the workflow at
-`refs/heads/main`, unchanged, so Kyverno's `verify-images` admits the images the same way.
+`deeprook/deeprook` at `$DEEPROOK_REPO` (rsynced from the Mac; the clone is a snapshot, not a live git
+remote — dgx-2 has no SSH access to the private repo), `buildx` and `cosign` pre-installed (same SHA-256
+pins as the workflow), and a BuildKit builder named `homelab`. GHCR login uses the workflow's
+`GITHUB_TOKEN` (`packages: write`), same as hosted jobs. The workflow's `runs-on` is `self-hosted` only
+for `deeprook-*` matrix entries; the signing identity is the workflow at `refs/heads/main`, unchanged,
+so Kyverno's `verify-images` admits the images the same way.
 
 ## Add an image
 
