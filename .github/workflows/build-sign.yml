@@ -92,7 +92,7 @@ jobs:
           docker buildx inspect --bootstrap | grep -E '^(Name|Driver|Platforms)'
       # The self-hosted runner is already arm64 native (no QEMU); it pre-installs buildx + cosign (same
       # SHA-256 pins) and a BuildKit builder named `homelab`. Just confirm they are present.
-      - name: Tools (self-hosted: verify pre-installed buildx/cosign)
+      - name: Tools (self-hosted - verify pre-installed buildx/cosign)
         if: startsWith(matrix.image, 'deeprook-')
         run: |
           docker buildx version
