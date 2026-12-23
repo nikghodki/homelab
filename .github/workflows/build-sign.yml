@@ -62,16 +62,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # DeepRook's images build from its own repo (a separate private repo). Check it out shallowly
-      # only for the deeprook-* jobs; image-spec.sh stages the needed tree into a temp build context.
+      # DeepRook's images build from its own repo, deeprook/deeprook (private, a different org, so the
+      # default GITHUB_TOKEN cannot read it). Check it out shallowly only for the deeprook-* jobs using a
+      # read-only fine-grained PAT stored as the repo secret DEEPROOK_TOKEN; image-spec.sh stages the
+      # needed tree into a temp build context. (The default token only reads nikghodki/*.)
       - name: Check out deeprook (deeprook-* only)
         if: startsWith(matrix.image, 'deeprook-')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: nikghodki/deeprook
+          repository: deeprook/deeprook
           path: deeprook-src
           fetch-depth: 1
           persist-credentials: false
+          token: ${{ secrets.DEEPROOK_TOKEN }}
       - name: Build spec
         id: spec
         env:
