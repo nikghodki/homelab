@@ -7,6 +7,7 @@ namespace: open-webui
 resources:
   - namespace.yaml
   - open-webui.yaml
+  - web-ca.yaml
   - config-job.yaml
 generators:
   - secret-generator.yaml

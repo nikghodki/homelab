@@ -1,0 +1,26 @@
+# The homelab web CA, so Open WebUI can trust https://id.nghodki.ai (Pocket ID) for its OIDC sign-in.
+# The same certificate ca.nghodki.ai serves for device enrolment, copied from the edge namespace's
+# `edge-ca-page` ConfigMap (ConfigMaps are namespace-scoped, so it has its own copy here). Not a secret: it is
+# published for anyone to download. Regenerate from the cluster if the CA is ever rotated:
+#   kubectl -n edge get cm -l app.kubernetes.io/name=edge-ca -o jsonpath='{.items[0].data.nghodki-web-ca\.crt}'
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nghodki-web-ca
+  labels:
+    app.kubernetes.io/name: open-webui
+data:
+  nghodki-web-ca.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIB3jCCAYWgAwIBAgIUcuvnEZeRqgptjzLMIdkOgYtFsdMwCgYIKoZIzj0EAwIw
+    PTEfMB0GA1UEAwwWbmdob2RraSBob21lbGFiIHdlYiBDQTEaMBgGA1UECgwRbmlr
+    Z2hvZGtpIGhvbWVsYWIwHhcNMjYxMTE1MTc1MjQyWhcNMzYxMTEyMTc1MjQyWjA9
+    MR8wHQYDVQQDDBZuZ2hvZGtpIGhvbWVsYWIgd2ViIENBMRowGAYDVQQKDBFuaWtn
+    aG9ka2kgaG9tZWxhYjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABFMI2BGdTSxT
+    wXPqFitfj558y/mP5xmbW8iNQcjTr99eeXONja0FYn8PGQxeSw6SqQZAFGy0r0Nk
+    dUuxQ+z6oxyjYzBhMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEG
+    MBwGA1UdHgEB/wQSMBCgDjAMggpuZ2hvZGtpLmFpMB0GA1UdDgQWBBQx8QdzjG+9
+    C3rlfZEVC/QxPGeymTAKBggqhkjOPQQDAgNHADBEAiBkv4e5F9vmjdHvdV3TFbKc
+    9WQS/+BdPHeFQR4QV8iwgQIgJKyoF/ukMWm/kCfVPTDYYUodA4rUT71WFslx1TIo
+    NH8=
+    -----END CERTIFICATE-----

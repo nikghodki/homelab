@@ -9,6 +9,7 @@ stringData:
     OPENAI_API_KEY: ENC[AES256_GCM,data:eKJzpdRiZ9HUEp81fJlTSTT+ZvM2krYwPw==,iv:wx8y9wsVJIzfgj+Y5fW7J4w6FpnLDcS/EP/lKeecdzU=,tag:/Lbl6TOCDG8qIudsy5KDbQ==,type:str]
     OWUI_ADMIN_API_KEY: ENC[AES256_GCM,data:4kcsX6NTeT7QWhVu48QF/kJQxdF1laFLkkkv/eljn4CBmcEcigk5lgw+f//nhJxDhHoy3QJdYtfW+9yvctG0uHGSmg==,iv:Ee5pZdZ17Y1fkcLF/zJRBgkRwuOlzNlscI/EIUZjelo=,tag:DC/1R/Gfzo+AdoH8U5vW1g==,type:str]
     HERMES_API_KEY: ENC[AES256_GCM,data:4AasCXoLT9P2Fb3W03qRrC7ODMlnM2N15lP0As7mylAoH1XWdujQt/gw2AqYloTVrH9DAmROkdihOcA9VgH1wA==,iv:5VxhnFK9nmilhbCio9JQHbMFnhPMwdQFqFeP+wRkvwo=,tag:PNlRAMsnNmNO3xNa9fuHSg==,type:str]
+    OAUTH_CLIENT_SECRET: ENC[AES256_GCM,data:+G/lUHIvFmD9lVilUmc9aHOF8DwXMv4hbF7r+65OrRM=,iv:IMrbL7A8b9kFa855nIPcumPvwMO3XGRWlQG1JdEnQSo=,tag:Evz7E9mKWvMx86PleFdYSA==,type:str]
 sops:
     age:
         - enc: |
@@ -21,6 +22,6 @@ sops:
             -----END AGE ENCRYPTED FILE-----
           recipient: age1v2qm43q8m6v97ng0rr34td3ukvcv2rjh9y4kk5qvt2u5wxh9xpdqv6tjf9
     encrypted_regex: ^(data|stringData)$
-    lastmodified: "2026-11-17T00:37:08Z"
-    mac: ENC[AES256_GCM,data:ZeuFOEhZLO6wg4L8WEPZb+HkiXvfT2QkJBuhMA5bCe75+HXk6C8x2Bl3SyfvEKgEOc8eN+9wGh14Wq07NomNjfVtU+pGRLnglxamMsa79c1O0qDl2r9JOUhFdGKOMh1gFpBRfyRk6KZHN+GOO/23bYmerpcoQtpQlWairVuJSwM=,iv:Tn1wMNZc0EFqJqQzze0cYvQG4tgbCd5aAureQjYl+js=,tag:fuNU5jh1dnaQ8Qsp/CaRLA==,type:str]
+    lastmodified: "2026-12-23T01:20:45Z"
+    mac: ENC[AES256_GCM,data:mk7AogsUk4FnbblOOeZO2K+NrVf3HNScwcmCh4oqfmcHugspoEdkA2OdNun6/fEVInqaIiNBmpVVVLZw7Fd5SEzhuxpFqy3AUWz9i4PvrCoqnvZBNVs139+0zGmuiWKypphxTKi43PIoiu+IxKq6NMX+dranhrxYtU33gkqejV4=,iv:Q9ammwajMzteZogqHH/civ7vxpHDchU0CQaJi/fL/R0=,tag:AIUA2FvbEiecg50PPbeVsQ==,type:str]
     version: 3.13.3
