@@ -47,16 +47,15 @@ spec:
             - subjectRegExp: '^https://github\.com/nikghodki/homelab/\.github/workflows/build-sign\.yml@refs/heads/main$'
               issuer: https://token.actions.githubusercontent.com
     # deeprook images only: built on dgx-2 and signed with the local cosign key (public half embedded
-    # here; private key only on dgx-2). Scoped by matchImageReferences below via the validation expression.
-    - name: deeprook-key
+    # here as cosign.key.data; private key only on dgx-2). Scoped by the validation expression below.
+    - name: deeprookkey
       cosign:
-        keys:
-          publicKeys:
-            - |
-              -----BEGIN PUBLIC KEY-----
-              MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2MBN9ocztqFNJojhh9IqlIcMrgNu
-              QjxLweQeDZkKYRzPKcy+zwxr9Og5LRoZGA70Uc/Zr0CJ7L2P8o49uv3GxQ==
-              -----END PUBLIC KEY-----
+        key:
+          data: |
+            -----BEGIN PUBLIC KEY-----
+            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2MBN9ocztqFNJojhh9IqlIcMrgNu
+            QjxLweQeDZkKYRzPKcy+zwxr9Og5LRoZGA70Uc/Zr0CJ7L2P8o49uv3GxQ==
+            -----END PUBLIC KEY-----
   variables:
     # verifyImageSignatures returns 0 for an image outside matchImageReferences, so check only ours.
     - name: ours
@@ -79,7 +78,7 @@ spec:
         'ghcr.io/nikghodki images must be signed by build-sign.yml on main (runbooks/build-sign.md): '
         + variables.others.join(', ')
     - expression: >-
-        variables.deeprook.all(i, verifyImageSignatures(i, [attestors.deeprook-key]) > 0)
+        variables.deeprook.all(i, verifyImageSignatures(i, [attestors.deeprookkey]) > 0)
       messageExpression: >-
         'ghcr.io/nikghodki/deeprook-* images must be signed with the dgx-2 cosign key (runbooks/deeprook.md): '
         + variables.deeprook.join(', ')
