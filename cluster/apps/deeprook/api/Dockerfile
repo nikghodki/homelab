@@ -13,10 +13,16 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir --upgrade pip uv
 WORKDIR /app
-# Dependencies first (cached layer). uv sync installs the project (and its deps) from
-# pyproject.toml/uv.lock into the system interpreter (no venv inside the image).
-COPY pyproject.toml uv.lock ./
-RUN uv sync --system --no-dev --no-cache
+# Dependencies first (cached layer). Install ONLY the third-party dependencies from
+# pyproject.toml (no project install: hatchling would need the whole tree, including
+# the LICENSE file, and the app runs from the source copied below).
+COPY pyproject.toml ./
+RUN python3 - <<'PYEOF' > /tmp/requirements.txt
+import tomllib
+deps = tomllib.load(open("pyproject.toml", "rb")).get("project", {}).get("dependencies", [])
+print("\n".join(deps))
+PYEOF
+RUN uv pip install --system --no-cache -r /tmp/requirements.txt && rm /tmp/requirements.txt
 # Application source (staged by image-spec.sh from the deeprook repo). .dockerignore excludes
 # node_modules, .venv, .git, logs, checkpoints and the huge data files.
 COPY . /app
