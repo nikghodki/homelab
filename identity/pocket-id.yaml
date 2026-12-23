@@ -43,6 +43,17 @@ clients:
     callbackURLs: [https://dgxmanager.nghodki.ai/dgxmm/api/auth/oidc/callback]
     launchURL: https://dgxmanager.nghodki.ai/dgxmm/
     groups: [admins]
+  # Ask Me (Open WebUI) speaks OIDC itself, so it gets its own application rather than being a route behind
+  # edge-auth: that is what makes it selectable on its own in Pocket ID. Both callback URLs are registered because
+  # Open WebUI serves one handler at two paths (`/oauth/{provider}/login/callback`, plus `/oauth/{provider}/callback`
+  # as the legacy one; main.py). PKCE S256.
+  - id: webui
+    name: Ask Me
+    callbackURLs:
+      - https://webui.nghodki.ai/oauth/oidc/login/callback
+      - https://webui.nghodki.ai/oauth/oidc/callback
+    launchURL: https://webui.nghodki.ai
+    groups: [admins, family]    # Pocket ID refuses anyone else at /authorize (isGroupRestricted)
   - id: edge-auth
     name: Sign-in (front door)
     callbackURLs: [https://auth.nghodki.ai/oauth2/callback]

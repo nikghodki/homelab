@@ -57,7 +57,14 @@ spec:
         # Open WebUI rewrites its static folder at start; with a read-only root it gets a writable copy of the image's.
         - name: static
           image: ghcr.io/nikghodki/open-webui:v0.14.0-askme.1@sha256:5c8a2f779d8ac8390a1fe756d69ac4261a8bce1b69d6c4fc6515c06a889d3772
-          command: ["sh", "-c", "cp -a /app/backend/open_webui/static/. /static/"]
+          # Also builds the CA bundle for the OIDC sign-in: the image's own CAs plus the homelab web CA that signed
+          # id.nghodki.ai. Written to the `tmp` emptyDir the container reads SSL_CERT_FILE from.
+          command:
+            - sh
+            - -c
+            - |
+              cp -a /app/backend/open_webui/static/. /static/
+              cat /etc/ssl/certs/ca-certificates.crt /ca/nghodki-web-ca.crt > /tmp/ca-bundle.pem
           resources:
             requests: {cpu: 10m, memory: 16Mi}
             limits: {cpu: 100m, memory: 64Mi}
@@ -67,6 +74,8 @@ spec:
             capabilities: {drop: [ALL]}
           volumeMounts:
             - {name: static, mountPath: /static}
+            - {name: tmp, mountPath: /tmp}
+            - {name: web-ca, mountPath: /ca, readOnly: true}
       containers:
         - name: open-webui
           image: ghcr.io/nikghodki/open-webui:v0.14.0-askme.1@sha256:5c8a2f779d8ac8390a1fe756d69ac4261a8bce1b69d6c4fc6515c06a889d3772
@@ -87,6 +96,22 @@ spec:
               valueFrom: {secretKeyRef: {name: open-webui, key: WEBUI_SECRET_KEY}}
             - name: OPENAI_API_KEY
               valueFrom: {secretKeyRef: {name: open-webui, key: OPENAI_API_KEY}}
+            # Pocket ID sign-in: Ask Me is its own OIDC application (client `webui`, identity/pocket-id.yaml), not a
+            # route behind edge-auth. These seed Open WebUI's database (`oauth.*`, read back through Config.get), and
+            # the database wins over env — so after the first sync, check the effective values (the config Job reads
+            # them back for the settings it manages; runbooks/open-webui.md, "Config from Git").
+            # OAUTH_CLIENT_SECRET is written by pocketid_sync.py into SOPS as oidc_webui_secret, then into the KSOPS
+            # Secret open-webui under that name.
+            - {name: OPENID_PROVIDER_URL, value: "https://id.nghodki.ai/.well-known/openid-configuration"}
+            - {name: ENABLE_OAUTH_SIGNUP, value: "true"}
+            - {name: OAUTH_CLIENT_ID, value: "webui"}
+            - {name: OAUTH_GROUPS_CLAIM, value: "groups"}
+            # A bundle of the image's CAs and the homelab web CA, built by the `static` init container below: SSL_CERT_FILE
+            # replaces the store outright, so pointing it at the web CA alone would break web search and URL loading
+            # over public HTTPS.
+            - {name: SSL_CERT_FILE, value: /tmp/ca-bundle.pem}
+            - name: OAUTH_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: open-webui, key: OAUTH_CLIENT_SECRET}}
           ports:
             - {name: http, containerPort: 8080}
           resources:
@@ -121,6 +146,8 @@ spec:
           emptyDir: {sizeLimit: 64Mi}
         - name: tmp
           emptyDir: {sizeLimit: 2Gi}
+        - name: web-ca
+          configMap: {name: nghodki-web-ca}
 ---
 apiVersion: v1
 kind: Service
@@ -181,6 +208,13 @@ spec:
         - ipBlock: {cidr: 192.168.86.211/32}
       ports:
         - {port: 8642, protocol: TCP}
+    # Pocket ID for the OIDC sign-in (client `webui`). id.nghodki.ai resolves through edge-dns to the edge VIP, which
+    # is inside 192.168.0.0/16 and so is excluded by the internet rule below: without this the pod cannot reach the
+    # discovery document, the token endpoint or the JWKS, and sign-in fails.
+    - to:
+        - ipBlock: {cidr: 192.168.86.11/32}
+      ports:
+        - {port: 443, protocol: TCP}
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
