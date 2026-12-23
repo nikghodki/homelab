@@ -21,6 +21,8 @@ on:
       - agents/ops-agent/requirements.txt
       - agents/ops-agent/ops_agent/**
       - cluster/apps/open-webui/image/**
+      - cluster/apps/deeprook/**
+      - .github/scripts/image-spec.sh
   workflow_dispatch:
 
 permissions: {}
@@ -55,13 +57,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [mlflow, ros-zenoh, ops-agent, open-webui]
+        image: [mlflow, ros-zenoh, ops-agent, open-webui, deeprook-api, deeprook-ui]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # DeepRook's images build from its own repo (a separate private repo). Check it out shallowly
+      # only for the deeprook-* jobs; image-spec.sh stages the needed tree into a temp build context.
+      - name: Check out deeprook (deeprook-* only)
+        if: startsWith(matrix.image, 'deeprook-')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nikghodki/deeprook
+          path: deeprook-src
+          fetch-depth: 1
+          persist-credentials: false
       - name: Build spec
         id: spec
+        env:
+          DEEPROOK_REPO: ${{ startsWith(matrix.image, 'deeprook-') && 'deeprook-src' || '' }}
         run: .github/scripts/image-spec.sh "${{ matrix.image }}" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
       - name: Tools (buildx, cosign; pinned by SHA-256), QEMU for arm64, BuildKit builder
         run: |

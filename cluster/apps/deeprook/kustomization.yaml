@@ -1,0 +1,11 @@
+# DeepRook (deeprook.nghodki.ai): chess analytics chat. FastAPI backend (api/) + Next.js UI (ui/), behind the
+# front door's sign-in (admins). Data on a local-path PVC on dgx-2, seeded from the sample SQLite databases
+# bundled in the API image (api/seed). LLM: LiteLLM in-cluster (10.43.0.150:4000/v1), dedicated virtual key.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: deeprook
+resources:
+  - namespace.yaml
+  - deeprook.yaml
+generators:
+  - secret-generator.yaml

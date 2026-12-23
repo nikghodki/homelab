@@ -1,0 +1,23 @@
+# Keep the API image lean and out of the way of secrets / heavy artefacts.
+.git
+.venv
+node_modules
+__pycache__
+*.pyc
+.pytest_cache
+.mypy_cache
+logs
+checkpoints
+checkpoints_*
+*.db-shm
+*.db-wal
+.env
+.env.*
+!seed/*.db
+deeprook-v2
+ui
+.rook
+documents
+tests
+.github
+*.md

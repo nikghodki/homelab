@@ -477,6 +477,29 @@
 		}
 	}
 
+	# DeepRook (cluster/apps/deeprook): chess analytics chat, FastAPI + Next.js. Sign in at the door (admins);
+	# /api/* goes to the API (fixed ClusterIP 10.43.0.156:8000), everything else to the UI (10.43.0.157:3000).
+	# The browser calls the API through this same origin (NEXT_PUBLIC_API_URL is the public URL), so /api* is
+	# same-origin and needs no CORS. SSE streaming passes through reverse_proxy unbuffered by default.
+	@deeprook host deeprook.nghodki.ai
+	handle @deeprook {
+		route {
+			import session_check admins
+			handle /api* {
+				reverse_proxy 10.43.0.156:8000 {
+					header_up X-Real-IP {remote_host}
+					header_up X-Forwarded-For {remote_host}
+					import strip_session_cookie
+				}
+			}
+			handle {
+				reverse_proxy 10.43.0.157:3000 {
+					import strip_session_cookie
+				}
+			}
+		}
+	}
+
 	# Anything else (the front door by IP, an unknown name): the model plane, as nginx-gateway's default server did.
 	handle {
 		import model_plane

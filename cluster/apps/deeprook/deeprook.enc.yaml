@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: deeprook
+    namespace: deeprook
+type: Opaque
+stringData:
+    OPENAI_API_KEY: ENC[AES256_GCM,data:1Wo0XjbNAmbhnkV8D3MsXRq7490Wj8zSHA==,iv:cb03mrS8PA+6HJ1Ba9FmItBQCBlkqZ6dvvImPl8zdEs=,tag:RCqT6JsmlC6kge5q98UI/A==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSAvS21paVJsemtpMzNQZ0Rx
+            dkhtUFlzTnZvL1huQ0tuZ0ZiRUZzUXZSSkR3Ckd5UEE1U3pXZFR5bmY4ODhJejk3
+            UHljYVlBQkhvc25zMWFXRjYwMERMVUEKLS0tIG5SclJBQUtxQmZkL0RrbWF6Tklz
+            dnM5NXo4QjVmMVFlVlFya3VJM0V1cmcKOfaveYK0X5PYCE6MEoi8Cp0SOrJZsN7i
+            80m1We4tU/EBINv/cBIWfKvm4vKQIPVqP3gZePJjucVyNnn6du2K0A==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1v2qm43q8m6v97ng0rr34td3ukvcv2rjh9y4kk5qvt2u5wxh9xpdqv6tjf9
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-23T05:02:15Z"
+    mac: ENC[AES256_GCM,data:+jmI+kvbpUpP5nrOwJWSeBVj/OSkkMro0YOL6XCkfjy/aD7pK1txZ4NtBVPUnGmxMdnKunfpvZyjf7rclHwN3O6GWabsGHtInlYG1saURYuKFABtszhhwkiP772PP4OFiePRYqfkIT0ZD2MdVaUV+ftMLmbjwPLw6JYQSKN59vk=,iv:0C+IsB0DXenK+9YlfqdTpDUNiEStxttTVbQx4NnNuD0=,tag:aUznRQWYuNVHRb85LOk7Ow==,type:str]
+    version: 3.13.3
