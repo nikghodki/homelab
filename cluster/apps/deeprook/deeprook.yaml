@@ -1,6 +1,9 @@
-# DeepRook (deeprook.nghodki.ai): FastAPI backend + Next.js UI, one replica each on dgx-2 (idle GPU node;
-# the data PVC is local-path there). Caddy reaches them on fixed ClusterIPs 10.43.0.156 (API :8000) and
-# 10.43.0.157 (UI :3000) behind the front-door sign-in (admins). LLM via LiteLLM in-cluster.
+# DeepRook v2 (main branch): FastAPI + Claude Agent SDK backend + Next.js UI.
+# Replaces the v1 deployment at deeprook.nghodki.ai. Same names + ClusterIPs
+# (10.43.0.156 API :8000, 10.43.0.157 UI :3000) so the edge Caddy route is
+# unchanged. LLM via the in-cluster LiteLLM (dgx provider). Data on the
+# existing deeprook-data PVC (twic_database.db seeded from the image; the v2
+# operational DB is created automatically on first start).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -8,8 +11,6 @@ metadata:
   namespace: deeprook
 automountServiceAccountToken: false
 ---
-# The TWIC corpus and the operational store (sessions, messages) live on a local-path volume on dgx-2,
-# seeded once from the sample databases bundled in the API image. One writer (one API replica).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -30,7 +31,7 @@ metadata:
 spec:
   replicas: 1
   revisionHistoryLimit: 3
-  strategy: {type: Recreate}  # one writer on the SQLite volume
+  strategy: {type: Recreate}
   selector:
     matchLabels: {app.kubernetes.io/name: deeprook-api}
   template:
@@ -47,23 +48,22 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       terminationGracePeriodSeconds: 30
       initContainers:
-        # Seed the PVC with the sample databases from the image on first start; never overwrite an
-        # existing volume (the operational DB grows with sessions).
+        # Seed the chess corpus onto the PVC on first start; never overwrite.
         - name: seed-data
-          image: 192.168.86.36:5001/deeprook-api:0.1.0@sha256:aaca6ea810811361f7faa9c83cf17deb016403119a5237a0ff377380597888b0
+          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:f34d5956b07506e87db0921fa723c780f3f09bf3ef5c33e101d079f20f5b2f08
           command:
             - sh
             - -c
             - |
               set -eu
-              for f in twic_database.db operational.db; do
-                if [ ! -s "/data/$f" ]; then
-                  echo "seeding /data/$f from /app/seed/$f"
-                  cp "/app/seed/$f" "/data/$f"
-                else
-                  echo "/data/$f present, leaving as-is"
-                fi
-              done
+              if [ ! -s /data/twic_database.db ]; then
+                echo "seeding /data/twic_database.db"
+                cp /app/seed/twic_database.db /data/twic_database.db
+              else
+                echo "/data/twic_database.db present, leaving as-is"
+              fi
+              # Writable dirs for the read-only-root API: agent workspace + tool cache.
+              mkdir -p /data/agent-workspace /data/tool-cache
               chown -R 10001:0 /data 2>/dev/null || true
           resources:
             requests: {cpu: 10m, memory: 16Mi}
@@ -76,22 +76,33 @@ spec:
             - {name: data, mountPath: /data}
       containers:
         - name: deeprook-api
-          image: 192.168.86.36:5001/deeprook-api:0.1.0@sha256:aaca6ea810811361f7faa9c83cf17deb016403119a5237a0ff377380597888b0
+          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:f34d5956b07506e87db0921fa723c780f3f09bf3ef5c33e101d079f20f5b2f08
+          workingDir: /app/deeprook-v2
           env:
             - {name: HOST, value: "0.0.0.0"}
             - {name: PORT, value: "8000"}
-            - {name: DEBUG, value: "false"}
             - {name: DATABASE_URI, value: "sqlite:////data/twic_database.db"}
-            - {name: OPERATIONAL_DATABASE_URI, value: "sqlite:////data/operational.db"}
+            - {name: OPERATIONAL_DATABASE_URI, value: "sqlite:////data/operational_v2.db"}
             - {name: CORS_ORIGINS, value: "https://deeprook.nghodki.ai"}
-            # LiteLLM in k3s by fixed ClusterIP (no cluster DNS on the door's path).
-            # Agents read LLM_MODEL / OPENAI_API_BASE_URL via agents/llm.make_llm.
-            - {name: OPENAI_API_BASE_URL, value: "http://10.43.0.150:4000/v1"}
+            # v2 LLM provider: the in-cluster LiteLLM (OpenAI-compatible), `default` alias -> qwen4.
+            - {name: LLM_PROVIDER, value: "dgx"}
+            - {name: DGX_BASE_URL, value: "http://10.43.0.150:4000/v1"}
             - {name: LLM_MODEL, value: "default"}
-            - name: OPENAI_API_KEY
-              valueFrom: {secretKeyRef: {name: deeprook, key: OPENAI_API_KEY}}
-            - {name: SIMULATOR_PRELOAD, value: "false"}
-            - {name: LANGCHAIN_TRACING_V2, value: "false"}
+            - {name: CONTEXTOS_ENABLED, value: "false"}
+            # Read-only root FS: point every write path at a writable mount. The agent
+            # workspace (files/, memories/, logs/) and the tool cache both need writable
+            # storage; /data is the PVC, /tmp an emptyDir.
+            - {name: AGENT_WORKSPACE_DIR, value: "/data/agent-workspace"}
+            - {name: DEEPROOK_CACHE_DIR, value: "/data/tool-cache"}
+            - {name: PYTHONPYCACHEPREFIX, value: "/tmp/pycache"}
+            - {name: HOME, value: "/tmp"}
+            - {name: TMPDIR, value: "/tmp"}
+            - name: AUTH_SECRET
+              valueFrom: {secretKeyRef: {name: deeprook, key: AUTH_SECRET}}
+            - name: KEY_ENCRYPTION_SECRET
+              valueFrom: {secretKeyRef: {name: deeprook, key: KEY_ENCRYPTION_SECRET}}
+            - name: DGX_API_KEY
+              valueFrom: {secretKeyRef: {name: deeprook, key: DGX_API_KEY}}
           ports:
             - {name: http, containerPort: 8000}
           resources:
@@ -102,14 +113,14 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           startupProbe:
-            httpGet: {path: /api/v1/health/ping, port: http}
+            httpGet: {path: /api/v1/health, port: http}
             periodSeconds: 5
-            failureThreshold: 30
+            failureThreshold: 60
           readinessProbe:
-            httpGet: {path: /api/v1/health/ping, port: http}
+            httpGet: {path: /api/v1/health, port: http}
             periodSeconds: 10
           livenessProbe:
-            httpGet: {path: /api/v1/health/ping, port: http}
+            httpGet: {path: /api/v1/health, port: http}
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 6
@@ -120,7 +131,7 @@ spec:
         - name: data
           persistentVolumeClaim: {claimName: deeprook-data}
         - name: tmp
-          emptyDir: {sizeLimit: 256Mi}
+          emptyDir: {sizeLimit: 1Gi}
 ---
 apiVersion: v1
 kind: Service
@@ -157,11 +168,11 @@ spec:
       terminationGracePeriodSeconds: 20
       containers:
         - name: deeprook-ui
-          image: 192.168.86.36:5001/deeprook-ui:0.1.0@sha256:5c7ffe4e1d92781dd4b7e66f57140f94b3ee1bb526a57678532649ee079b42f0
+          image: 192.168.86.36:5001/deeprook-v2-ui:0.1.0@sha256:50cfd2d30320d2c354e5149400ad03abdb8bd3da4352f1df9674f3282b2ed79c
           ports:
             - {name: http, containerPort: 3000}
           resources:
-            requests: {cpu: 100m, memory: 512Mi}
+            requests: {cpu: 100m, memory: 256Mi}
             limits: {cpu: "1", memory: 1Gi}
           securityContext:
             allowPrivilegeEscalation: false
@@ -197,8 +208,6 @@ spec:
   ports:
     - {name: http, port: 3000, targetPort: http, protocol: TCP}
 ---
-# In: the front door's Caddy pods only (kubelet probes come from the node, allowed by k3s's policy
-# controller). Out: DNS, LiteLLM (API only), and the internet for the API's FIDE lookups / Stockfish.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
