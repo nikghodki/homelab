@@ -54,6 +54,14 @@ clients:
       - https://webui.nghodki.ai/oauth/oidc/callback
     launchURL: https://webui.nghodki.ai
     groups: [admins, family]    # Pocket ID refuses anyone else at /authorize (isGroupRestricted)
+  # DeepRook (chess analytics) speaks OIDC itself (deeprook-v2/api/oidc.py: authorization code + PKCE S256),
+  # so it gets its own application rather than relying on the shared edge-auth client. The app maps the
+  # verified email onto a local user. Admins-only, like the rest of DeepRook.
+  - id: deeprook
+    name: DeepRook
+    callbackURLs: [https://deeprook.nghodki.ai/api/v1/auth/oidc/callback]
+    launchURL: https://deeprook.nghodki.ai
+    groups: [admins]
   - id: edge-auth
     name: Sign-in (front door)
     callbackURLs: [https://auth.nghodki.ai/oauth2/callback]

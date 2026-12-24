@@ -50,7 +50,7 @@ spec:
       initContainers:
         # Seed the chess corpus onto the PVC on first start; never overwrite.
         - name: seed-data
-          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:f34d5956b07506e87db0921fa723c780f3f09bf3ef5c33e101d079f20f5b2f08
+          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:fab6351208337607867a593a6bf6b6094874b00b1e8e3740459f776deee6e73d
           command:
             - sh
             - -c
@@ -65,6 +65,9 @@ spec:
               # Writable dirs for the read-only-root API: agent workspace + tool cache.
               mkdir -p /data/agent-workspace /data/tool-cache
               chown -R 10001:0 /data 2>/dev/null || true
+              # CA bundle so the API trusts https://id.nghodki.ai (Pocket ID) for OIDC:
+              # system CAs + the homelab web CA. httpx and urllib honour SSL_CERT_FILE.
+              cat /etc/ssl/certs/ca-certificates.crt /web-ca/nghodki-web-ca.crt > /tmp/ca-bundle.pem
           resources:
             requests: {cpu: 10m, memory: 16Mi}
             limits: {cpu: 100m, memory: 64Mi}
@@ -74,9 +77,11 @@ spec:
             capabilities: {drop: [ALL]}
           volumeMounts:
             - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+            - {name: web-ca, mountPath: /web-ca, readOnly: true}
       containers:
         - name: deeprook-api
-          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:f34d5956b07506e87db0921fa723c780f3f09bf3ef5c33e101d079f20f5b2f08
+          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:fab6351208337607867a593a6bf6b6094874b00b1e8e3740459f776deee6e73d
           workingDir: /app/deeprook-v2
           env:
             - {name: HOST, value: "0.0.0.0"}
@@ -89,6 +94,15 @@ spec:
             - {name: DGX_BASE_URL, value: "http://10.43.0.150:4000/v1"}
             - {name: LLM_MODEL, value: "default"}
             - {name: CONTEXTOS_ENABLED, value: "false"}
+            # OIDC sign-in (Pocket ID). The client is registered in identity/pocket-id.yaml
+            # (id: deeprook); OIDC_CLIENT_SECRET is its dedicated client secret. With these set,
+            # anonymous registration is disabled and Pocket ID is the only way in.
+            - {name: OIDC_ISSUER, value: "https://id.nghodki.ai"}
+            - {name: OIDC_CLIENT_ID, value: "deeprook"}
+            - {name: OIDC_REDIRECT_URI, value: "https://deeprook.nghodki.ai/api/v1/auth/oidc/callback"}
+            - {name: OIDC_UI_REDIRECT, value: "https://deeprook.nghodki.ai/"}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: deeprook, key: OIDC_CLIENT_SECRET}}
             # Read-only root FS: point every write path at a writable mount. The agent
             # workspace (files/, memories/, logs/) and the tool cache both need writable
             # storage; /data is the PVC, /tmp an emptyDir.
@@ -97,6 +111,9 @@ spec:
             - {name: PYTHONPYCACHEPREFIX, value: "/tmp/pycache"}
             - {name: HOME, value: "/tmp"}
             - {name: TMPDIR, value: "/tmp"}
+            # Trust the homelab web CA (bundle built by the init container) so the OIDC calls
+            # to https://id.nghodki.ai verify; httpx and urllib honour SSL_CERT_FILE.
+            - {name: SSL_CERT_FILE, value: "/tmp/ca-bundle.pem"}
             - name: AUTH_SECRET
               valueFrom: {secretKeyRef: {name: deeprook, key: AUTH_SECRET}}
             - name: KEY_ENCRYPTION_SECRET
@@ -132,6 +149,8 @@ spec:
           persistentVolumeClaim: {claimName: deeprook-data}
         - name: tmp
           emptyDir: {sizeLimit: 1Gi}
+        - name: web-ca
+          configMap: {name: nghodki-web-ca}
 ---
 apiVersion: v1
 kind: Service
@@ -168,7 +187,7 @@ spec:
       terminationGracePeriodSeconds: 20
       containers:
         - name: deeprook-ui
-          image: 192.168.86.36:5001/deeprook-v2-ui:0.1.0@sha256:50cfd2d30320d2c354e5149400ad03abdb8bd3da4352f1df9674f3282b2ed79c
+          image: 192.168.86.36:5001/deeprook-v2-ui:0.1.0@sha256:4c5c70fa513a64c789b09421d5a9d11f16b6224e250cd7c6ca2e2eab38e7d48c
           ports:
             - {name: http, containerPort: 3000}
           resources:
@@ -241,6 +260,17 @@ spec:
             matchLabels: {app.kubernetes.io/name: litellm}
       ports:
         - {port: 4000, protocol: TCP}
+    # Pocket ID (OIDC sign-in): id.nghodki.ai resolves to the front-door VIP, which
+    # kube-proxy DNATs to an edge-caddy pod before the policy check — so match the
+    # edge-caddy pods, not the VIP address (same pattern open-webui uses). Covers the
+    # OIDC discovery, token exchange and JWKS fetch, all of which go to id.nghodki.ai:443.
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: edge}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: edge-caddy}
+      ports:
+        - {port: 443, protocol: TCP}
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

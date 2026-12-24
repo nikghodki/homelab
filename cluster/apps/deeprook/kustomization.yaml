@@ -7,5 +7,6 @@ namespace: deeprook
 resources:
   - namespace.yaml
   - deeprook.yaml
+  - web-ca.yaml
 generators:
   - secret-generator.yaml
