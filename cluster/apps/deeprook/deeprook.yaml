@@ -187,7 +187,7 @@ spec:
       terminationGracePeriodSeconds: 20
       containers:
         - name: deeprook-ui
-          image: 192.168.86.36:5001/deeprook-v2-ui:0.1.0@sha256:4c5c70fa513a64c789b09421d5a9d11f16b6224e250cd7c6ca2e2eab38e7d48c
+          image: 192.168.86.36:5001/deeprook-v2-ui:0.1.0@sha256:6ae447aa552ffd1ebbc90d70fb9b7c75310c0ebe8ef7718e8928cd9598e8726b
           ports:
             - {name: http, containerPort: 3000}
           resources:
