@@ -104,6 +104,7 @@ homelab web CA (`http://ca.nghodki.ai`) and add a passkey. Ask for a second pass
 | Docs (`https://docs.nghodki.ai`) | front door sign-in; backend: the docs Caddy `192.168.86.49:4181` (Dell, `hosts/stacks/ops`, [docs-site.md](docs-site.md)) | admins |
 | Gatus status page (`https://status.nghodki.ai`) | front door sign-in (`/health` open); backend: `status-gate` `192.168.86.49:8081` (Dell, `hosts/stacks/alerting`). Not Gatus' own `security.oidc`: it panics at start when Pocket ID is unreachable, which would stop the checks during a Spark outage. The checks never go through the gate | admins |
 | MLflow (`https://mlflow.nghodki.ai`) | front door sign-in; backend: the ml stack's Caddy `192.168.86.36:4181` (dgx-2, `hosts/stacks/ml`); jobs use the basic-auth API on :5000 ([mlflow.md](mlflow.md)) | admins |
+| Mattermost (`https://mattermost.nghodki.ai`) | front door sign-in; backend: the stack's Caddy gate `192.168.86.44:8082` (dgx-1, `/opt/mattermost`, [mattermost.md](mattermost.md)); Mattermost keeps its own login behind the door | admins |
 | DGXMM (`https://dgxmanager.nghodki.ai`) | front door sign-in (`import session_check admins` in a `route`, since DGXMM's proxy needs SSE and its 1 MB limit), then DGXMM's own OIDC sign-in (client `dgxmm`, PKCE S256, scope `groups`; `admins` → DGXMM admin, anyone else refused; `auto_redirect`, so after the door you land in DGXMM without a prompt) ([below](#dgxmms-own-sign-in)). `/dgxmm/healthz` is open for the checks. Its backend is on dgx-1's cable address, which only the Caddy pods reach, so it needs no origin token | admins |
 | LiteLLM admin UI (`https://litellm-admin.nghodki.ai`) | front door sign-in (`session_check`), then LiteLLM's generic OIDC SSO (client `litellm`, PKCE S256, scope `groups`; `GENERIC_ROLE_MAPPINGS_*`: `admins` → `proxy_admin`). The Pocket ID user is tied to LiteLLM's existing admin user `default_user_id` by email, so no new LiteLLM user is created (SSO stays free below 5 users). Break-glass: `/fallback/login` ([litellm.md](litellm.md#admin-ui-sign-in)). The API on `model.nghodki.ai` stays key-only | admins |
 
@@ -193,6 +194,8 @@ and the forward-auth calls keep them (2026-11-16, decision 0011).
 4. Check: `.github/scripts/verify-edge-auth.sh` (add the route to its `ROUTES` and the gate to `GATES`): signed out, a
    302 to `https://id.nghodki.ai/authorize?...client_id=edge-auth...`; the gate refuses direct access with 403. Add
    the same two Gatus checks as the existing apps (`ignore-redirect` 302 through the VIP; `... refuses direct access`).
+
+   Added 2026-12-29: Mattermost (`mattermost.nghodki.ai`, gate `192.168.86.44:8082`, [mattermost.md](mattermost.md)).
 
 What the snippet does, and why it isn't Caddy's `forward_auth` shortcut: decision 0011. Sign out:
 `https://auth.nghodki.ai/oauth2/sign_out`.

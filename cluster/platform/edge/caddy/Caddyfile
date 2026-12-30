@@ -459,6 +459,16 @@
 		import signed_in 192.168.86.44:8080 admins
 	}
 
+	# Mattermost (Team Edition 11.7.18, native arm64 build from the upstream release tarball):
+	# host Docker stack on dgx-1 (/opt/mattermost, runbooks/mattermost.md). Mattermost has its own
+	# login, but the front-door sign-in still guards the door (edge-auth / Pocket ID, admins) and the
+	# backend is the token gate on dgx-1's LAN IP that refuses anything without the front door's
+	# X-Edge-Origin token, so direct LAN/tailnet access to :8082 is closed.
+	@mattermost host mattermost.nghodki.ai
+	handle @mattermost {
+		import signed_in 192.168.86.44:8082 admins
+	}
+
 	# The ops agent's portal (decision 0013, runbooks/ops-agent.md), in k3s on its fixed ClusterIP. Signed in (admins).
 	# Without a session only /healthz (Gatus) and /ntfy-action/* (ntfy's Snooze/Dismiss buttons: a random per-message
 	# token for one incident, and they can only make the agent quieter, never approve anything; Q9).
