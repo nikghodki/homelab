@@ -31,7 +31,7 @@ probe() {
 }
 
 # The signed-in routes (Caddyfile `import signed_in`) and their backends with a path that needs no session there.
-ROUTES=${ROUTES:-ops.nghodki.ai docs.nghodki.ai status.nghodki.ai mlflow.nghodki.ai nomad.nghodki.ai comfy.nghodki.ai}
+ROUTES=${ROUTES:-ops.nghodki.ai docs.nghodki.ai status.nghodki.ai mlflow.nghodki.ai nomad.nghodki.ai comfy.nghodki.ai mattermost.nghodki.ai}
 # backend  path  expected-without-token
 GATES=${GATES:-192.168.86.49:4180 / 403
 192.168.86.49:4181 / 403
@@ -42,7 +42,8 @@ GATES=${GATES:-192.168.86.49:4180 / 403
 192.168.86.36:5000 / 401
 192.168.86.36:8189 / 403
 192.168.86.36:8189 /system_stats 200
-192.168.86.44:8080 / 403}
+192.168.86.44:8080 / 403
+192.168.86.44:8082 / 403}
 
 r=$(probe https auth.nghodki.ai /ping)
 [ "${r%% *}" = 200 ] && ok "auth.nghodki.ai/ping 200 (edge-auth up)" || bad "auth.nghodki.ai/ping: '$r'"
