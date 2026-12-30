@@ -67,6 +67,14 @@ clients:
     callbackURLs: [https://auth.nghodki.ai/oauth2/callback]
     launchURL: https://ops.nghodki.ai
     groups: [admins]
+  # Mattermost (Team Edition 11.7.18, host Docker on dgx-1): generic OpenID Connect in Mattermost,
+  # callback /login/openid/complete. Scope "openid profile email groups" so the groups claim reaches
+  # Mattermost; admins -> system admin via OpenIdSettings group mapping in the stack config. PKCE S256.
+  - id: mattermost
+    name: Mattermost
+    callbackURLs: [https://mattermost.nghodki.ai/login/openid/complete]
+    launchURL: https://mattermost.nghodki.ai
+    groups: [admins]
 
 # Deleted from Pocket ID (and their oidc_<id>_secret from SOPS) by the sync: the per-app oauth2-proxy clients that
 # edge-auth replaced.
