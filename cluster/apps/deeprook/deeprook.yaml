@@ -50,7 +50,7 @@ spec:
       initContainers:
         # Seed the chess corpus onto the PVC on first start; never overwrite.
         - name: seed-data
-          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:790e31d8017687dcea1ace217b1739eee29c0aeba04b2957464f7f9bc84950c8
+          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:72ec579891ed5132bd99215a51f2e03a791d930c6987d72398831baeb25fa2f5
           command:
             - sh
             - -c
@@ -82,7 +82,7 @@ spec:
       containers:
         - name: deeprook-api
           workingDir: /app/deeprook-v2
-          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:790e31d8017687dcea1ace217b1739eee29c0aeba04b2957464f7f9bc84950c8
+          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:72ec579891ed5132bd99215a51f2e03a791d930c6987d72398831baeb25fa2f5
           env:
             - {name: HOST, value: "0.0.0.0"}
             - {name: PORT, value: "8000"}
