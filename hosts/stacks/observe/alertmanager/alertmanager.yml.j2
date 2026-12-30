@@ -47,6 +47,15 @@ route:
     - receiver: ntfy
 receivers:
   - name: no-push
+  # Mattermost #alerts on dgx-1 (runbooks/mattermost.md): the fleet's chat channel for alerts. The incoming webhook
+  # is on the gate (192.168.86.44:8082 is the Mattermost token gate; the webhook path is open to the door's callers,
+  # but Alertmanager reaches dgx-1's LAN IP directly). The URL is a secret (it's a bearer token), so it comes from
+  # SOPS as mattermost_alerts_webhook_url.
+  - name: mattermost
+    webhook_configs:
+      - url: "{{ mattermost_alerts_webhook_url }}"
+        send_resolved: true
+        max_alerts: 50
   # ops-ingest in k3s on its fixed ClusterIP (cluster/README.md); kube-proxy on dgx-2 routes it for this container.
   - name: ops-agent
     webhook_configs:
