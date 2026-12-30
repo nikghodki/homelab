@@ -110,6 +110,9 @@ spec:
             - {name: DEEPROOK_CACHE_DIR, value: "/data/tool-cache"}
             - {name: PYTHONPYCACHEPREFIX, value: "/tmp/pycache"}
             - {name: HOME, value: "/tmp"}
+            # Phase-2 player simulator checkpoint (copied into the deeprook-data
+            # PVC at /data/models/ on dgx-2; loaded lazily on first simulation request).
+            - {name: SIMULATOR_CHECKPOINT_PATH, value: "/data/models/phase2-final_model.pt"}
             - {name: TMPDIR, value: "/tmp"}
             # Trust the homelab web CA (bundle built by the init container) so the OIDC calls
             # to https://id.nghodki.ai verify; httpx and urllib honour SSL_CERT_FILE.
