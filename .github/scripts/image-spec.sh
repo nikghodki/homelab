@@ -52,7 +52,7 @@ case "$name" in
     context=$(mktemp -d); file="$context/Dockerfile"
     cp cluster/apps/deeprook/api/Dockerfile "$context/Dockerfile"
     cp cluster/apps/deeprook/api/.dockerignore "$context/.dockerignore" 2>/dev/null || true
-    rsync -a --delete --exclude '.git' --exclude '.venv' --exclude 'node_modules' --exclude 'deeprook-v2' \
+    rsync -a --delete --exclude '.git' --exclude '.venv' --exclude 'node_modules' \
       --exclude 'checkpoints*' --exclude 'logs' --exclude '.rook' --exclude 'documents' \
       --exclude 'ui' --exclude 'tests' --exclude '*.db' --exclude '*.db-shm' --exclude '*.db-wal' \
       "$DEEPROOK_REPO/" "$context/"

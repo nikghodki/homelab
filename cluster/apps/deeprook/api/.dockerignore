@@ -14,10 +14,10 @@ checkpoints_*
 .env
 .env.*
 !seed/*.db
-deeprook-v2
 ui
 .rook
 documents
 tests
 .github
 *.md
+deeprook-v2/tests
