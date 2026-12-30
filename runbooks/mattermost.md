@@ -59,10 +59,35 @@ curl -s -o /dev/null -w "%{http_code}\n" https://mattermost.nghodki.ai/   # 302 
 - Mattermost listens on `:8065` inside the compose network; the gate proxies only with the front door's
   `X-Edge-Origin` token (from the live `edge/edge-auth` Secret, like NOMAD's gate). No access log on the
   gate (it would record the token). The gate's Caddyfile is `0600`, owned by uid 65532.
-- Env vars override `config.json` and are the only config we set: `MM_SQLSETTINGS_DATASOURCE` (note: the
-  `MM_<SECTION>_<SETTING>` names are uppercase-with-underscores — a dotted name like `MM_SQLSETTINGS.datasource`
-  is silently ignored, and Mattermost then runs on the stock `localhost/mattermost_test` config).
-  `config.json` is regenerated from env on each start; don't hand-edit it.
+- **Config is on the mounted file, not env.** `config.json` lives at `/opt/mattermost/data/config/config.json`
+  (bind-mounted to `/mm/config/config.json`), owned by uid 1001. Mattermost 11.7.18 does **not** apply the
+  `MM_<SECTION>_<SETTING>` env overrides for settings that are already in the file (only the datasource and a
+  few others are read at first boot); edit the file and `docker compose restart mattermost` instead. The
+  compose `environment:` block still carries `MM_SQLSETTINGS_DATASOURCE` (the one override that works) plus the
+  homelab CA trust and the filestore path.
+- **OIDC SSO (Pocket ID) is Enterprise-only in this build.** The open-source Team Edition registers only the
+  GitLab OAuth provider (`getSSOProvider` → `einterfaces.GetOAuthProvider("openid")` returns nil), so
+  `/oauth/openid/login` answers 501 "Openid SSO through OAuth 2.0 not available on this server" even with
+  `OpenIdSettings.Enable: true`. The Pocket ID client (`mattermost`, [PR #286](https://github.com/nikghodki/homelab/pull/286),
+  secret `oidc_mattermost_secret` in SOPS) is registered and ready for an Enterprise license; until then
+  sign-in is the front door (Pocket ID passkey) + Mattermost's own local login.
+- **OAuth 2.0 as a service provider works** (`EnableOAuthServiceProvider: true`): the `homelab` OAuth app
+  (client `homelab`, callback `https://ops.nghodki.ai`) is for homelab tools to authenticate *against*
+  Mattermost. Its id/secret are in `/tmp/mm-integration.json` on dgx-1 (0600) — move them to SOPS if a tool
+  needs them long-term.
+- **Alerts land in #alerts.** An incoming webhook (`Fleet alerts`, channel `#alerts`) posts Alertmanager/Gatus/
+  Argo CD messages; the URL is `mattermost_alerts_webhook_url` in `secrets/observe.enc.yaml`, wired into the
+  Alertmanager `mattermost` receiver ([PR #290](https://github.com/nikghodki/homelab/pull/290), playbook var
+  [PR #293](https://github.com/nikghodki/homelab/pull/293)). Gatus checks the door (302) and the gate (403)
+  ([PR #290](https://github.com/nikghodki/homelab/pull/290)).
+- **Hardening applied** (in `config.json`): signup off (`EmailSettings.EnableSignUpWithEmail: false`), user/
+  team creation off (`TeamSettings.EnableUserCreation/EnableTeamCreation/EnableOpenServer: false`), password
+  policy (14 chars, upper/lower/number/symbol), rate limit (10/s, 120/min), file uploads 100 MB,
+  `EnableUserAccessTokens: true` (needed for the API automation token). The admin PAT is minted into the
+  `useraccesstokens` table (description `automation`).
+- **Metrics port 8067 serves only pprof on Team Edition** — the `/metrics` Prometheus handler is registered by
+  the enterprise metrics package, so `:8067/metrics` is 404 (the port itself is up for pprof). Don't scrape it
+  until an Enterprise license is in.
 - File uploads go to the `mattermost_mmdata` volume (`/mm/data/filestore`); plugins dir is
   `/opt/mattermost/plugins` (the image needs `WORKDIR /opt/mattermost` — the relative `./plugins` and
   `./client/plugins` paths resolve against the working directory, which is `/` without it).
