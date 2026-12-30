@@ -14,9 +14,11 @@ RUN apt-get update \
 RUN pip install --no-cache-dir --upgrade pip uv
 WORKDIR /app
 # Dependencies first (cached layer). Install ONLY the third-party dependencies from
-# pyproject.toml (no project install: hatchling would need the whole tree, including
-# the LICENSE file, and the app runs from the source copied below).
-COPY pyproject.toml ./
+# deeprook-v2/pyproject.toml (no project install: hatchling would need the whole
+# tree, including the LICENSE file, and the app runs from the source copied below).
+# The v2 app lives at deeprook-v2/ in the staged context; the repo-root
+# pyproject.toml belongs to the legacy v1 tree and has different deps.
+COPY deeprook-v2/pyproject.toml ./pyproject.toml
 RUN python3 - <<'PYEOF' > /tmp/requirements.txt
 import tomllib
 deps = tomllib.load(open("pyproject.toml", "rb")).get("project", {}).get("dependencies", [])
