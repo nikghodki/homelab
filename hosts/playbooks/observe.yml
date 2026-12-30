@@ -19,6 +19,8 @@
     gatus_heartbeat_token: "{{ observe_secrets.gatus_heartbeat_token }}"
     ops_agent_ingest_token: "{{ observe_secrets.ops_agent_ingest_token }}"
     ntfy_sh_backup_topic: "{{ observe_secrets.ntfy_sh_backup_topic_token }}"
+    # Mattermost #alerts channel (runbooks/mattermost.md): the incoming webhook URL is a secret
+    mattermost_alerts_webhook_url: "{{ observe_secrets.mattermost_alerts_webhook_url }}"
   roles:
     - role: compose_stack
       vars:
