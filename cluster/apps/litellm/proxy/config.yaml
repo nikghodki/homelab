@@ -24,7 +24,7 @@ router_settings:
   routing_strategy: simple-shuffle
   # Session stickiness: pin a session_id (stamped from x-claude-code-session-id / metadata.session_id)
   # to the same deployment across turns, so multi-turn sessions keep their KV on one replica
-  # (the fleet default has two deployments: DGXMM dep 56 + replica dep 57). First request shuffles;
+  # (muse-glimmer-1.5 has two deployments: DGXMM dep 56 + replica dep 57). First request shuffles;
   # pins expire after the default 3600 s TTL. Single-deployment model groups are unaffected.
   optional_pre_call_checks:
     - session_affinity
