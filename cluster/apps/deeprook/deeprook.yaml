@@ -50,7 +50,7 @@ spec:
       initContainers:
         # Seed the chess corpus onto the PVC on first start; never overwrite.
         - name: seed-data
-          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:9a2c5118535856ac1d32866207ea3b1912dded3834693b75143ca199529ac5fc
+          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:678045564a756bff2bbc26479a80514d935f160a41985b383badcff0e8ca6de1
           command:
             - sh
             - -c
@@ -82,7 +82,7 @@ spec:
       containers:
         - name: deeprook-api
           workingDir: /app/deeprook-v2
-          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:9a2c5118535856ac1d32866207ea3b1912dded3834693b75143ca199529ac5fc
+          image: 192.168.86.36:5001/deeprook-v2-api:0.1.0@sha256:678045564a756bff2bbc26479a80514d935f160a41985b383badcff0e8ca6de1
           env:
             - {name: HOST, value: "0.0.0.0"}
             - {name: PORT, value: "8000"}
@@ -113,6 +113,7 @@ spec:
             # Phase-2 player simulator checkpoint (copied into the deeprook-data
             # PVC at /data/models/ on dgx-2; loaded lazily on first simulation request).
             - {name: SIMULATOR_CHECKPOINT_PATH, value: "/data/models/phase2-final_model.pt"}
+            - {name: SIMULATOR_CONFIG_PATH, value: "/app/player_simulator/training/simulator_players.yaml"}
             - {name: TMPDIR, value: "/tmp"}
             # Trust the homelab web CA (bundle built by the init container) so the OIDC calls
             # to https://id.nghodki.ai verify; httpx and urllib honour SSL_CERT_FILE.
